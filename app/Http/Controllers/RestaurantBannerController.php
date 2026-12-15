@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\RestaurantBanner;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+class RestaurantBannerController extends Controller
+{
+    public function index()
+    {
+        $banners = RestaurantBanner::with('restaurant')->get();
+        $restaurants = \App\Models\Restaurant::all();
+
+        return view("restourent.website_banners.index", compact('restaurants','banners'));
+    }
+
+    public function store(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'restaurant_id' => 'required|exists:restaurants,id',
+            'image' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()]);
+        }
+
+        // Edit or Create
+        if ($request->has('edit_id') && $request->edit_id != null) {
+            $banner = RestaurantBanner::find($request->edit_id);
+            $msg = [
+                'success' => 'Banner Updated Successfully',
+                'reload' => true
+            ];
+        } else {
+            $banner = new RestaurantBanner();
+            $msg = [
+                'success' => 'Banner Created Successfully',
+                'redirect' => route('Banners.home')
+            ];
+        }
+
+        $banner->restaurant_id = $request->restaurant_id;
+
+        // Image upload
+        if ($request->hasFile('image')) {
+            // Delete old image if updating
+            if (isset($banner->image) && file_exists(public_path($banner->image))) {
+                unlink(public_path($banner->image));
+            }
+
+            $file = $request->file('image');
+            $filename = time() . '_' . $file->getClientOriginalName();
+            $destinationPath = public_path('restaurant/banners');
+
+            if (!file_exists($destinationPath)) {
+                mkdir($destinationPath, 0755, true);
+            }
+
+            $file->move($destinationPath, $filename);
+            $banner->image =  $filename;
+        }
+
+        $banner->save();
+
+        return response()->json($msg);
+    }
+
+    // Optional: Delete banner
+    public function delete($id)
+    {
+        $banner = RestaurantBanner::find($id);
+        if($banner){
+            if (isset($banner->image) && file_exists(public_path($banner->image))) {
+                unlink(public_path($banner->image));
+            }
+            $banner->delete();
+            return redirect()->back()->with('success', 'Banner Deleted Successfully');
+        }
+        return redirect()->back()->with('error', 'Banner not found');
+    }
+}

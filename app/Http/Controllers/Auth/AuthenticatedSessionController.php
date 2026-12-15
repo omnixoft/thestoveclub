@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class AuthenticatedSessionController extends Controller
+{
+    /**
+     * Display the login view.
+     */
+    public function create(): View
+    {
+      
+  
+        return view('auth.login');
+    }
+
+    /**
+     * Handle an incoming authentication request.
+     */
+    // public function store(LoginRequest $request): RedirectResponse
+    // {
+    //     $request->authenticate();
+
+    //     $request->session()->regenerate();
+
+    //     return redirect()->intended(route('dashboard', absolute: false));
+    // }
+
+public function store(LoginRequest $request): RedirectResponse
+{
+    // 1. Pehle credentials check karein (Email/Password)
+    $request->authenticate();
+
+    // 2. User object lein
+    $user = Auth::user();
+
+    // 3. Status check karein
+    if ($user->status !== 'active') {
+        $currentStatus = $user->status;
+
+        // Sabse eham: Session aur Auth dono ko clear karein
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login')->withErrors([
+            'email' => "Aapka account filhal $currentStatus hai. Meharbani farmakar admin se rabta karein.",
+        ]);
+    }
+
+    // 4. Agar active hai toh session regenerate karein
+    $request->session()->regenerate();
+
+    // 5. Role based redirection
+    if ($user->hasRole('branch')) {
+        return redirect()->route('branch.dashboard');
+    }
+
+    if ($user->hasRole('Restaurant')) {
+        return redirect()->route('restaurant.dashboard');
+    }
+  if ($user->hasRole('rider')) {
+            return redirect()->route('rider.dashboard');
+        }
+    if ($user->hasRole('waiter')) {
+            return redirect()->route('waiter.dashboard');
+        }
+  
+         if ($user->hasRole('branch-cashier')) {
+            return redirect()->route('cashier.dashboard');
+        }
+        
+        if ($user->hasRole('branch-kitchen')) {
+            return redirect()->route('ketchen.dashboard');
+        }
+  
+  
+
+    return redirect()->intended(route('dashboard', absolute: false));
+}
+    /**
+     * Destroy an authenticated session.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        Auth::guard('web')->logout();
+
+        $request->session()->invalidate();
+
+        $request->session()->regenerateToken();
+
+        return redirect('/');
+    }
+}
