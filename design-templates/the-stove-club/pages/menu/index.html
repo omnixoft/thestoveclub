@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<title>Menu — The Stove Club</title>
+<link rel="stylesheet" href="../../assets/shared/css/base.css">
+<link rel="stylesheet" href="../../assets/shared/css/layout.css">
+<link rel="stylesheet" href="../../assets/shared/css/components.css">
+<link rel="stylesheet" href="../../assets/menu/css/menu.css">
+</head>
+<body data-root="../.." data-page="menu" data-header="dark">
+
+<div id="app-header"></div>
+
+<main id="top">
+<div class="menu-band">
+<section id="menu" style="padding-top:20px;scroll-margin-top:100px">
+  <div class="wrap reveal">
+    <p class="eyebrow">The Full Menu</p>
+    <h2 class="sec-title">Tonight at The Stove Club</h2>
+    <p class="sec-sub">Fifteen categories, cooked to order. Pick a category or search above — add anything to your cart.</p>
+    <form class="menu-searchbar" id="searchForm" role="search">
+      <span class="s-icon"><svg><use href="#i-cutlery"/></svg></span>
+      <input type="search" id="searchInput" placeholder="Search dishes (e.g. karahi, mandi, roll)&hellip;" aria-label="Search the menu">
+      <button type="submit" aria-label="Search"><svg><use href="#i-search"/></svg></button>
+    </form>
+    <div class="sample-note"><strong>Note:</strong> Dish names and prices are from the live menu where known. Dishes marked <strong>(Sample)</strong> are sample dishes added to complete the layout — replace them with the full menu in your back end.</div>
+    <div class="search-status" id="searchStatus"></div>
+  </div>
+</section>
+<div class="catbar" id="catbar"><div class="catbar-inner">
+<a href="#cat-appetizer" data-catlink="appetizer">Appetizer</a>
+<a href="#cat-stove-speciality" data-catlink="stove-speciality">Stove Speciality</a>
+<a href="#cat-mandi" data-catlink="mandi">Mandi</a>
+<a href="#cat-muttons-heaven" data-catlink="muttons-heaven">Mutton's Heaven</a>
+<a href="#cat-continental-chinese" data-catlink="continental-chinese">Continental & Chinese</a>
+<a href="#cat-mutton-karahi" data-catlink="mutton-karahi">Mutton Karahi</a>
+<a href="#cat-chicken-karahi" data-catlink="chicken-karahi">Chicken Karahi</a>
+<a href="#cat-beef-bbq" data-catlink="beef-bbq">Beef BBQ</a>
+<a href="#cat-chicken-bbq" data-catlink="chicken-bbq">Chicken BBQ</a>
+<a href="#cat-beef-roll" data-catlink="beef-roll">Beef Roll</a>
+<a href="#cat-chicken-roll" data-catlink="chicken-roll">Chicken Roll</a>
+<a href="#cat-dessert" data-catlink="dessert">Dessert</a>
+<a href="#cat-tandoor" data-catlink="tandoor">Tandoor</a>
+<a href="#cat-beverages" data-catlink="beverages">Beverages</a>
+<a href="#cat-extra" data-catlink="extra">Extra</a>
+</div></div>
+<div class="wrap">
+<div class="menu-featured">
+<div class="menu-cat" id="cat-appetizer"><h2>Appetizer</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Dynamite Chicken">
+        <div class="dish-head"><h3>Dynamite Chicken</h3><div class="price">Rs. 800</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Crispy chicken bites tossed in a fiery dynamite sauce.</p>
+          <div class="meta">Spicy · Sharing</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="dynamite-chicken" data-name="Dynamite Chicken" data-price="800" data-img="../../assets/menu/images/naan-fries.webp">Add</button><span class="qty card-stepper" data-stepper="dynamite-chicken"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Dynamite Fries">
+        <div class="dish-head"><h3>Dynamite Fries</h3><div class="price">Rs. 450</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Golden fries loaded with dynamite sauce and jalapeños.</p>
+          <div class="meta">Spicy · Sharing</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="dynamite-fries" data-name="Dynamite Fries" data-price="450" data-img="../../assets/menu/images/naan-fries.webp">Add</button><span class="qty card-stepper" data-stepper="dynamite-fries"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Plain Fries">
+        <div class="dish-head"><h3>Plain Fries</h3><div class="price">Rs. 350</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Classic salted fries, crisp outside and soft inside.</p></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="plain-fries" data-name="Plain Fries" data-price="350" data-img="../../assets/menu/images/naan-fries.webp">Add</button><span class="qty card-stepper" data-stepper="plain-fries"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Crispy Wings">
+        <div class="dish-head"><h3>Crispy Wings (Sample)</h3><div class="price">Rs. 550</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — crunchy fried wings with a house dip.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="crispy-wings" data-name="Crispy Wings" data-price="550" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="crispy-wings"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-featured-center">
+  <h2 class="menu-featured-title">Featured<br>Menus</h2>
+  <div class="menu-oval"><img src="../../assets/menu/images/platter.webp" alt="Featured Stove Club platter" loading="lazy"></div>
+</div>
+<div class="menu-cat" id="cat-stove-speciality"><h2>Stove Speciality</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Balochi Boti">
+        <div class="dish-head"><h3>Balochi Boti</h3><div class="price">Rs. 800</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Char-grilled boti in a Balochi-style spice rub.</p>
+          <div class="meta">Serves 2</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="balochi-boti" data-name="Balochi Boti" data-price="800" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="balochi-boti"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Brain Masala">
+        <div class="dish-head"><h3>Brain Masala</h3><div class="price">Rs. 1,300</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">A rich, traditional masala for those who know.</p>
+          <div class="meta">Serves 2</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="brain-masala" data-name="Brain Masala" data-price="1300" data-img="../../assets/menu/images/handi.webp">Add</button><span class="qty card-stepper" data-stepper="brain-masala"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Classic Platter">
+        <div class="dish-head"><h3>Classic Platter</h3><div class="price">Rs. 2,150</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Kababs, boti and tikka on one sharing tray.</p>
+          <div class="meta">Serves 4–5</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="classic-platter" data-name="Classic Platter" data-price="2150" data-img="../../assets/menu/images/platter.webp">Add</button><span class="qty card-stepper" data-stepper="classic-platter"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Pathaka Platter">
+        <div class="dish-head"><h3>Pathaka Platter</h3><div class="price">Rs. 2,200</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">The louder platter — extra heat, extra grill.</p>
+          <div class="meta">Serves 4–5</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="pathaka-platter" data-name="Pathaka Platter" data-price="2200" data-img="../../assets/menu/images/platter.webp">Add</button><span class="qty card-stepper" data-stepper="pathaka-platter"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Paneer Reshmi Handi">
+        <div class="dish-head"><h3>Paneer Reshmi Handi</h3><div class="price">Rs. 1,900</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Silky reshmi handi with cottage cheese and cream.</p>
+          <div class="meta">Serves 2–3</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="paneer-reshmi-handi" data-name="Paneer Reshmi Handi" data-price="1900" data-img="../../assets/menu/images/handi.webp">Add</button><span class="qty card-stepper" data-stepper="paneer-reshmi-handi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Shahi Handi">
+        <div class="dish-head"><h3>Shahi Handi</h3><div class="price">Rs. 1,900</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">A royal, slow-simmered handi with whole spices.</p>
+          <div class="meta">Serves 2–3</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="shahi-handi" data-name="Shahi Handi" data-price="1900" data-img="../../assets/menu/images/handi.webp">Add</button><span class="qty card-stepper" data-stepper="shahi-handi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+</div>
+<div class="menu-columns">
+<div class="menu-cat" id="cat-mandi"><h2>Mandi</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Chicken Mandi">
+        <div class="dish-head"><h3>Chicken Mandi</h3><div class="price">Rs. 1,700</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Smoked rice topped with tender spiced chicken.</p>
+          <div class="meta">Serves 2–3</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-mandi" data-name="Chicken Mandi" data-price="1700" data-img="../../assets/menu/images/mandi.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-mandi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mutton Mandi">
+        <div class="dish-head"><h3>Mutton Mandi</h3><div class="price">Rs. 3,000</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Slow-cooked mutton over fragrant smoked rice.</p>
+          <div class="meta">Serves 3–4</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-mandi" data-name="Mutton Mandi" data-price="3000" data-img="../../assets/menu/images/mandi.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-mandi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mutton Haneeth">
+        <div class="dish-head"><h3>Mutton Haneeth</h3><div class="price">Rs. 5,700</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Melt-in-the-mouth haneeth, the Yemeni way.</p>
+          <div class="meta">Serves 4–5</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-haneeth" data-name="Mutton Haneeth" data-price="5700" data-img="../../assets/menu/images/mandi.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-haneeth"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Madbee">
+        <div class="dish-head"><h3>Chicken Madbee (Sample)</h3><div class="price">Rs. 1,850</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — grilled madbee chicken over mandi rice.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-madbee" data-name="Chicken Madbee" data-price="1850" data-img="../../assets/menu/images/mandi.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-madbee"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-muttons-heaven"><h2>Mutton's Heaven</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Mutton Ribs">
+        <div class="dish-head"><h3>Mutton Ribs</h3><div class="price">Rs. 5,900</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Fall-off-the-bone ribs finished on the grill.</p>
+          <div class="meta">Serves 3–4</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-ribs" data-name="Mutton Ribs" data-price="5900" data-img="../../assets/menu/images/mandi.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-ribs"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mutton Chops">
+        <div class="dish-head"><h3>Mutton Chops (Sample)</h3><div class="price">Rs. 2,400</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — grilled mutton chops with rock salt.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-chops" data-name="Mutton Chops" data-price="2400" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-chops"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mutton Paya">
+        <div class="dish-head"><h3>Mutton Paya (Sample)</h3><div class="price">Rs. 1,500</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — slow-braised paya in a rich broth.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-paya" data-name="Mutton Paya" data-price="1500" data-img="../../assets/menu/images/handi.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-paya"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mutton Steam Roast">
+        <div class="dish-head"><h3>Mutton Steam Roast (Sample)</h3><div class="price">Rs. 3,200</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — whole-cut steam roast, carved to share.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-steam-roast" data-name="Mutton Steam Roast" data-price="3200" data-img="../../assets/menu/images/platter.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-steam-roast"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-continental-chinese"><h2>Continental & Chinese</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Alfredo Pasta">
+        <div class="dish-head"><h3>Alfredo Pasta</h3><div class="price">Rs. 1,300</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Penne in creamy alfredo sauce with grilled chicken.</p></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="alfredo-pasta" data-name="Alfredo Pasta" data-price="1300" data-img="../../assets/menu/images/pasta.webp">Add</button><span class="qty card-stepper" data-stepper="alfredo-pasta"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Manchurian">
+        <div class="dish-head"><h3>Chicken Manchurian</h3><div class="price">Rs. 1,000</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Batter-fried chicken in a garlic-soy manchurian sauce.</p>
+          <div class="meta">Serves 2</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-manchurian" data-name="Chicken Manchurian" data-price="1000" data-img="../../assets/menu/images/pasta.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-manchurian"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Chow Mein">
+        <div class="dish-head"><h3>Chicken Chow Mein (Sample)</h3><div class="price">Rs. 950</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — wok-tossed noodles with chicken and vegetables.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-chow-mein" data-name="Chicken Chow Mein" data-price="950" data-img="../../assets/menu/images/pasta.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-chow-mein"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Egg Fried Rice">
+        <div class="dish-head"><h3>Egg Fried Rice (Sample)</h3><div class="price">Rs. 600</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — smoky egg fried rice from the wok.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="egg-fried-rice" data-name="Egg Fried Rice" data-price="600" data-img="../../assets/menu/images/pasta.webp">Add</button><span class="qty card-stepper" data-stepper="egg-fried-rice"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-mutton-karahi"><h2>Mutton Karahi</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Mutton White Karahi">
+        <div class="dish-head"><h3>Mutton White Karahi</h3><div class="price">Rs. 2,300</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">White karahi with yoghurt, cream and green chillies.</p>
+          <div class="meta">Serves 2–3</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-white-karahi" data-name="Mutton White Karahi" data-price="2300" data-img="../../assets/menu/images/karahi.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-white-karahi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mutton Black Pepper Karahi">
+        <div class="dish-head"><h3>Mutton Black Pepper Karahi (Sample)</h3><div class="price">Rs. 2,400</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — cracked black pepper and desi ghee.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-black-pepper-karahi" data-name="Mutton Black Pepper Karahi" data-price="2400" data-img="../../assets/menu/images/karahi.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-black-pepper-karahi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mutton Green Karahi">
+        <div class="dish-head"><h3>Mutton Green Karahi (Sample)</h3><div class="price">Rs. 2,350</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — green chilli and coriander masala.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-green-karahi" data-name="Mutton Green Karahi" data-price="2350" data-img="../../assets/menu/images/karahi.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-green-karahi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mutton Shinwari Karahi">
+        <div class="dish-head"><h3>Mutton Shinwari Karahi (Sample)</h3><div class="price">Rs. 2,500</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — tomato and salt only, Shinwari style.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mutton-shinwari-karahi" data-name="Mutton Shinwari Karahi" data-price="2500" data-img="../../assets/menu/images/karahi.webp">Add</button><span class="qty card-stepper" data-stepper="mutton-shinwari-karahi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-chicken-karahi"><h2>Chicken Karahi</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Chicken White Karahi">
+        <div class="dish-head"><h3>Chicken White Karahi</h3><div class="price">Rs. 1,900</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Creamy white karahi with ginger and green chillies.</p>
+          <div class="meta">Serves 2–3</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-white-karahi" data-name="Chicken White Karahi" data-price="1900" data-img="../../assets/menu/images/karahi.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-white-karahi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Black Pepper Karahi">
+        <div class="dish-head"><h3>Chicken Black Pepper Karahi (Sample)</h3><div class="price">Rs. 1,800</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — black pepper heat, wok-tossed.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-black-pepper-karahi" data-name="Chicken Black Pepper Karahi" data-price="1800" data-img="../../assets/menu/images/karahi.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-black-pepper-karahi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Green Karahi">
+        <div class="dish-head"><h3>Chicken Green Karahi (Sample)</h3><div class="price">Rs. 1,750</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — fresh green masala karahi.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-green-karahi" data-name="Chicken Green Karahi" data-price="1750" data-img="../../assets/menu/images/karahi.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-green-karahi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Shinwari Karahi">
+        <div class="dish-head"><h3>Chicken Shinwari Karahi (Sample)</h3><div class="price">Rs. 1,850</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — simple tomato Shinwari karahi.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-shinwari-karahi" data-name="Chicken Shinwari Karahi" data-price="1850" data-img="../../assets/menu/images/karahi.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-shinwari-karahi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-beef-bbq"><h2>Beef BBQ</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Beef Seekh Kabab">
+        <div class="dish-head"><h3>Beef Seekh Kabab</h3><div class="price">Rs. 800</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Hand-minced beef kababs over open coals.</p>
+          <div class="meta">4 Pieces</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="beef-seekh-kabab" data-name="Beef Seekh Kabab" data-price="800" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="beef-seekh-kabab"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Beef Bihari Boti">
+        <div class="dish-head"><h3>Beef Bihari Boti (Sample)</h3><div class="price">Rs. 950</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — raw-papaya tenderised Bihari boti.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="beef-bihari-boti" data-name="Beef Bihari Boti" data-price="950" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="beef-bihari-boti"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Beef Malai Boti">
+        <div class="dish-head"><h3>Beef Malai Boti (Sample)</h3><div class="price">Rs. 1,000</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — creamy, mild malai boti cubes.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="beef-malai-boti" data-name="Beef Malai Boti" data-price="1000" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="beef-malai-boti"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Beef Tikka">
+        <div class="dish-head"><h3>Beef Tikka (Sample)</h3><div class="price">Rs. 900</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — overnight-marinated beef tikka.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="beef-tikka" data-name="Beef Tikka" data-price="900" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="beef-tikka"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-chicken-bbq"><h2>Chicken BBQ</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Malai Boti">
+        <div class="dish-head"><h3>Malai Boti</h3><div class="price">Rs. 900</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Creamy chicken malai boti, charred at the edges.</p>
+          <div class="meta">Serves 2</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="malai-boti" data-name="Malai Boti" data-price="900" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="malai-boti"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Tikka">
+        <div class="dish-head"><h3>Chicken Tikka (Sample)</h3><div class="price">Rs. 650</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — leg tikka with a smoky char.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-tikka" data-name="Chicken Tikka" data-price="650" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-tikka"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Seekh Kabab">
+        <div class="dish-head"><h3>Chicken Seekh Kabab (Sample)</h3><div class="price">Rs. 700</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — minced chicken kababs, 4 pieces.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-seekh-kabab" data-name="Chicken Seekh Kabab" data-price="700" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-seekh-kabab"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="BBQ Wings">
+        <div class="dish-head"><h3>BBQ Wings (Sample)</h3><div class="price">Rs. 750</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — flame-grilled wings, house sauce.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="bbq-wings" data-name="BBQ Wings" data-price="750" data-img="../../assets/menu/images/bbq.webp">Add</button><span class="qty card-stepper" data-stepper="bbq-wings"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-beef-roll"><h2>Beef Roll</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Beef Seekh Roll">
+        <div class="dish-head"><h3>Beef Seekh Roll (Sample)</h3><div class="price">Rs. 380</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — beef seekh kabab in a flaky paratha.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="beef-seekh-roll" data-name="Beef Seekh Roll" data-price="380" data-img="../../assets/menu/images/rolls.webp">Add</button><span class="qty card-stepper" data-stepper="beef-seekh-roll"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Beef Mayo Roll">
+        <div class="dish-head"><h3>Beef Mayo Roll (Sample)</h3><div class="price">Rs. 400</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — beef strips with mayo and onion.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="beef-mayo-roll" data-name="Beef Mayo Roll" data-price="400" data-img="../../assets/menu/images/rolls.webp">Add</button><span class="qty card-stepper" data-stepper="beef-mayo-roll"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Beef Cheese Roll">
+        <div class="dish-head"><h3>Beef Cheese Roll (Sample)</h3><div class="price">Rs. 480</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — beef roll with a melted cheese layer.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="beef-cheese-roll" data-name="Beef Cheese Roll" data-price="480" data-img="../../assets/menu/images/rolls.webp">Add</button><span class="qty card-stepper" data-stepper="beef-cheese-roll"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Beef Bihari Roll">
+        <div class="dish-head"><h3>Beef Bihari Roll (Sample)</h3><div class="price">Rs. 450</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — Bihari boti wrapped in paratha.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="beef-bihari-roll" data-name="Beef Bihari Roll" data-price="450" data-img="../../assets/menu/images/rolls.webp">Add</button><span class="qty card-stepper" data-stepper="beef-bihari-roll"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-chicken-roll"><h2>Chicken Roll</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Chicken Mayo Roll">
+        <div class="dish-head"><h3>Chicken Mayo Roll</h3><div class="price">Rs. 330</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Grilled chicken and mayo in a flaky paratha.</p></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-mayo-roll" data-name="Chicken Mayo Roll" data-price="330" data-img="../../assets/menu/images/rolls.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-mayo-roll"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Tikka Roll">
+        <div class="dish-head"><h3>Chicken Tikka Roll (Sample)</h3><div class="price">Rs. 350</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — tikka chunks with mint chutney.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-tikka-roll" data-name="Chicken Tikka Roll" data-price="350" data-img="../../assets/menu/images/rolls.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-tikka-roll"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Malai Roll">
+        <div class="dish-head"><h3>Chicken Malai Roll (Sample)</h3><div class="price">Rs. 420</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — malai boti with a creamy sauce.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-malai-roll" data-name="Chicken Malai Roll" data-price="420" data-img="../../assets/menu/images/rolls.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-malai-roll"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chicken Cheese Roll">
+        <div class="dish-head"><h3>Chicken Cheese Roll (Sample)</h3><div class="price">Rs. 450</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — chicken roll with melted cheese.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chicken-cheese-roll" data-name="Chicken Cheese Roll" data-price="450" data-img="../../assets/menu/images/rolls.webp">Add</button><span class="qty card-stepper" data-stepper="chicken-cheese-roll"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-dessert"><h2>Dessert</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Knafeh">
+        <div class="dish-head"><h3>Knafeh</h3><div class="price">Rs. 1,000</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Crisp pastry, molten cheese and pistachio, served warm.</p>
+          <div class="meta">Serves 2</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="knafeh" data-name="Knafeh" data-price="1000" data-img="../../assets/menu/images/dessert.webp">Add</button><span class="qty card-stepper" data-stepper="knafeh"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Gulab Jamun">
+        <div class="dish-head"><h3>Gulab Jamun (Sample)</h3><div class="price">Rs. 350</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — warm gulab jamun, 4 pieces.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="gulab-jamun" data-name="Gulab Jamun" data-price="350" data-img="../../assets/menu/images/dessert.webp">Add</button><span class="qty card-stepper" data-stepper="gulab-jamun"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Shahi Kheer">
+        <div class="dish-head"><h3>Shahi Kheer (Sample)</h3><div class="price">Rs. 300</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — slow-cooked rice kheer with almonds.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="shahi-kheer" data-name="Shahi Kheer" data-price="300" data-img="../../assets/menu/images/dessert.webp">Add</button><span class="qty card-stepper" data-stepper="shahi-kheer"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Special Falooda">
+        <div class="dish-head"><h3>Special Falooda (Sample)</h3><div class="price">Rs. 550</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — layered falooda with kulfa ice cream.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="special-falooda" data-name="Special Falooda" data-price="550" data-img="../../assets/menu/images/dessert.webp">Add</button><span class="qty card-stepper" data-stepper="special-falooda"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-tandoor"><h2>Tandoor</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Garlic Naan">
+        <div class="dish-head"><h3>Garlic Naan</h3><div class="price">Rs. 80</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Garlic and coriander naan from the clay oven.</p>
+          <div class="meta">Per Piece</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="garlic-naan" data-name="Garlic Naan" data-price="80" data-img="../../assets/menu/images/naan-fries.webp">Add</button><span class="qty card-stepper" data-stepper="garlic-naan"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Chapati">
+        <div class="dish-head"><h3>Chapati</h3><div class="price">Rs. 25</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Soft whole-wheat chapati, made to order.</p>
+          <div class="meta">Per Piece</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="chapati" data-name="Chapati" data-price="25" data-img="../../assets/menu/images/naan-fries.webp">Add</button><span class="qty card-stepper" data-stepper="chapati"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Roghni Naan">
+        <div class="dish-head"><h3>Roghni Naan (Sample)</h3><div class="price">Rs. 120</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — sesame-topped roghni naan.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="roghni-naan" data-name="Roghni Naan" data-price="120" data-img="../../assets/menu/images/naan-fries.webp">Add</button><span class="qty card-stepper" data-stepper="roghni-naan"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Butter Naan">
+        <div class="dish-head"><h3>Butter Naan (Sample)</h3><div class="price">Rs. 100</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — naan brushed with butter.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="butter-naan" data-name="Butter Naan" data-price="100" data-img="../../assets/menu/images/naan-fries.webp">Add</button><span class="qty card-stepper" data-stepper="butter-naan"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-beverages"><h2>Beverages</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Soft Drink 1.5L">
+        <div class="dish-head"><h3>Soft Drink 1.5L</h3><div class="price">Rs. 250</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Chilled 1.5 litre bottle for the table.</p>
+          <div class="meta">1.5 Litre</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="soft-drink-1-5l" data-name="Soft Drink 1.5L" data-price="250" data-img="../../assets/menu/images/drinks.webp">Add</button><span class="qty card-stepper" data-stepper="soft-drink-1-5l"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Fresh Lime">
+        <div class="dish-head"><h3>Fresh Lime (Sample)</h3><div class="price">Rs. 200</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — fresh lime with soda or water.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="fresh-lime" data-name="Fresh Lime" data-price="200" data-img="../../assets/menu/images/drinks.webp">Add</button><span class="qty card-stepper" data-stepper="fresh-lime"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mint Margarita">
+        <div class="dish-head"><h3>Mint Margarita (Sample)</h3><div class="price">Rs. 300</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — mint, lemon and soda over ice.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mint-margarita" data-name="Mint Margarita" data-price="300" data-img="../../assets/menu/images/drinks.webp">Add</button><span class="qty card-stepper" data-stepper="mint-margarita"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Mineral Water">
+        <div class="dish-head"><h3>Mineral Water (Sample)</h3><div class="price">Rs. 100</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample dish — bottled mineral water.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="mineral-water" data-name="Mineral Water" data-price="100" data-img="../../assets/menu/images/drinks.webp">Add</button><span class="qty card-stepper" data-stepper="mineral-water"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+<div class="menu-cat" id="cat-extra"><h2>Extra</h2><div class="cat-rule"></div><div class="menu-list">
+<article class="dish" data-name="Raita">
+        <div class="dish-head"><h3>Raita (Sample)</h3><div class="price">Rs. 80</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample item — chilled mint raita.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="raita" data-name="Raita" data-price="80" data-img="../../assets/menu/images/drinks.webp">Add</button><span class="qty card-stepper" data-stepper="raita"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Fresh Salad">
+        <div class="dish-head"><h3>Fresh Salad (Sample)</h3><div class="price">Rs. 150</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample item — onion, tomato and cucumber salad.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="fresh-salad" data-name="Fresh Salad" data-price="150" data-img="../../assets/menu/images/drinks.webp">Add</button><span class="qty card-stepper" data-stepper="fresh-salad"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Extra Sauce">
+        <div class="dish-head"><h3>Extra Sauce (Sample)</h3><div class="price">Rs. 60</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample item — house sauce of your choice.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="extra-sauce" data-name="Extra Sauce" data-price="60" data-img="../../assets/menu/images/drinks.webp">Add</button><span class="qty card-stepper" data-stepper="extra-sauce"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+<article class="dish" data-name="Green Chutney">
+        <div class="dish-head"><h3>Green Chutney (Sample)</h3><div class="price">Rs. 50</div></div>
+        <div class="dish-foot">
+          <div><p class="desc">Sample item — fresh mint and coriander chutney.</p>
+          <div class="meta">Sample</div></div>
+          <div class="dish-actions"><button class="add-btn" data-add data-id="green-chutney" data-name="Green Chutney" data-price="50" data-img="../../assets/menu/images/drinks.webp">Add</button><span class="qty card-stepper" data-stepper="green-chutney"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span></div>
+        </div>
+      </article>
+</div></div>
+</div>
+</div>
+</div>
+
+</main>
+
+<div id="app-footer"></div>
+
+<script src="../../components/layout-components.js"></script>
+<script src="../../assets/shared/js/layout.js"></script>
+<script src="../../assets/shared/js/cart.js"></script>
+<script src="../../assets/menu/js/menu.js"></script>
+</body>
+</html>

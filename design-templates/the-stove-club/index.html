@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>The Stove Club — Karachi's Late-Night Kitchen</title>
+<link rel="stylesheet" href="assets/shared/css/base.css">
+<link rel="stylesheet" href="assets/shared/css/layout.css">
+<link rel="stylesheet" href="assets/shared/css/components.css">
+<link rel="stylesheet" href="assets/home/css/home.css">
+</head>
+<body data-root="." data-page="home">
+
+<div id="app-header"></div>
+
+<main id="top">
+
+<!-- ======= HERO ======= -->
+<section class="hero" style="padding-top:0">
+  <img class="hero-art" src="assets/home/images/hero-art.webp" alt="" aria-hidden="true">
+  <div class="wrap" style="padding-top:calc(var(--header-h) + 70px)">
+    <h1>Karachi&rsquo;s late-night kitchen.</h1>
+    <p class="intro">Karahis bubbling on the stove, skewers over open coals and mandi served the way it should be — in the heart of Gulshan-e-Iqbal, every night from 7 PM to 2 AM.</p>
+    <form class="searchbar" id="searchForm" role="search">
+      <span class="s-icon"><svg><use href="#i-cutlery"/></svg></span>
+      <input type="search" id="searchInput" placeholder="Search the menu&hellip;" aria-label="Search the menu">
+      <button type="submit" aria-label="Search"><svg><use href="#i-search"/></svg></button>
+    </form>
+    <p class="helper">Type a dish name and press enter — <strong>karahi, mandi, boti, roll</strong> — we&rsquo;ll take you straight to it.</p>
+  </div>
+  <div class="torn" aria-hidden="true"></div>
+</section>
+
+<!-- ======= MARQUEE ======= -->
+<div class="marquee" aria-hidden="true"><div class="marquee-track" id="mqTrack">
+  <span>Chicken Karahi <i>✦</i></span><span>Mutton Mandi <i>✦</i></span><span>Seekh Kabab <i>✦</i></span><span>Paneer Reshmi Handi <i>✦</i></span><span>Paratha Rolls <i>✦</i></span><span>Knafeh <i>✦</i></span><span>Open 7 PM – 2 AM <i>✦</i></span>
+</div></div>
+
+<!-- ======= MOST POPULAR ======= -->
+<section id="popular" style="scroll-margin-top:110px">
+  <div class="wrap reveal">
+    <p class="eyebrow">Guest Favourites</p>
+    <h2 class="sec-title">Most Popular</h2>
+    <p class="sec-sub">The dishes Gulshan keeps coming back for, night after night.</p>
+    <div class="grid4">
+      <article class="dish" data-name="Chicken White Karahi">
+        <div class="dish-img"><img src="assets/home/images/karahi.webp" alt="Chicken white karahi in a wok with green chillies and ginger" loading="lazy"><span class="badge">Chicken Karahi</span></div>
+        <h3>Chicken White Karahi</h3><p class="desc">Creamy white karahi with green chillies, ginger and cracked black pepper.</p>
+        <div class="meta">Serves 2–3 · Mild Heat</div><div class="price">Rs. 1,900</div>
+        <button class="add-btn" data-add data-id="chicken-white-karahi" data-name="Chicken White Karahi" data-price="1900" data-img="assets/home/images/karahi.webp">Add to Cart</button>
+        <span class="qty card-stepper" data-stepper="chicken-white-karahi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span>
+      </article>
+      <article class="dish" data-name="Mutton Mandi">
+        <div class="dish-img"><img src="assets/home/images/mandi.webp" alt="Mutton mandi rice platter with almonds" loading="lazy"><span class="badge">Mandi</span></div>
+        <h3>Mutton Mandi</h3><p class="desc">Slow-cooked mutton over fragrant smoked rice, almonds and raisins.</p>
+        <div class="meta">Serves 3–4 · House Special</div><div class="price">Rs. 3,000</div>
+        <button class="add-btn" data-add data-id="mutton-mandi" data-name="Mutton Mandi" data-price="3000" data-img="assets/home/images/mandi.webp">Add to Cart</button>
+        <span class="qty card-stepper" data-stepper="mutton-mandi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span>
+      </article>
+      <article class="dish" data-name="Classic Platter">
+        <div class="dish-img"><img src="assets/home/images/platter.webp" alt="Classic mixed grill platter with kababs and boti" loading="lazy"><span class="badge">Stove Speciality</span></div>
+        <h3>Classic Platter</h3><p class="desc">A full grill spread of kababs, boti and tikka for the whole table.</p>
+        <div class="meta">Serves 4–5 · Sharing</div><div class="price">Rs. 2,150</div>
+        <button class="add-btn" data-add data-id="classic-platter" data-name="Classic Platter" data-price="2150" data-img="assets/home/images/platter.webp">Add to Cart</button>
+        <span class="qty card-stepper" data-stepper="classic-platter"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span>
+      </article>
+      <article class="dish" data-name="Paneer Reshmi Handi">
+        <div class="dish-img"><img src="assets/home/images/handi.webp" alt="Paneer reshmi handi in a clay pot with cream" loading="lazy"><span class="badge">Stove Speciality</span></div>
+        <h3>Paneer Reshmi Handi</h3><p class="desc">Silky reshmi handi with cottage cheese, cream and green chillies.</p>
+        <div class="meta">Serves 2–3 · Rich &amp; Creamy</div><div class="price">Rs. 1,900</div>
+        <button class="add-btn" data-add data-id="paneer-reshmi-handi" data-name="Paneer Reshmi Handi" data-price="1900" data-img="assets/home/images/handi.webp">Add to Cart</button>
+        <span class="qty card-stepper" data-stepper="paneer-reshmi-handi"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ======= OFFER BANNER ======= -->
+<div class="wrap reveal" style="padding-bottom:10px">
+  <div class="offer">
+    <div>
+      <p class="o-title">Family night? Get the <em>Classic Platter</em> on the table.</p>
+      <p>Sample offer slot — replace with your own delivery or dine-in promotion.</p>
+    </div>
+    <a class="btn-outline" href="pages/menu/index.html">See the Menu</a>
+  </div>
+</div>
+
+<!-- ======= FEATURED MOSAIC ======= -->
+<section id="featured">
+  <div class="wrap reveal">
+    <p class="eyebrow">From the Stove</p>
+    <h2 class="sec-title">Featured Tonight</h2>
+    <div class="mosaic">
+      <article class="dish big" data-name="Mutton Ribs">
+        <div class="dish-img"><img src="assets/home/images/mandi.webp" alt="Mutton ribs served over rice" loading="lazy"><span class="badge">Mutton&rsquo;s Heaven</span></div>
+        <h3>Mutton Ribs</h3><p class="desc">Our heaviest hitter — fall-off-the-bone ribs, seasoned deep and finished on the grill.</p>
+        <div class="meta">Serves 3–4 · Chef&rsquo;s Cut</div><div class="price">Rs. 5,900</div>
+        <button class="add-btn" data-add data-id="mutton-ribs" data-name="Mutton Ribs" data-price="5900" data-img="assets/home/images/mandi.webp">Add to Cart</button>
+        <span class="qty card-stepper" data-stepper="mutton-ribs"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span>
+      </article>
+      <div class="quad">
+        <article class="dish" data-name="Beef Seekh Kabab">
+          <div class="dish-img"><img src="assets/home/images/bbq.webp" alt="Beef seekh kababs on a grill board" loading="lazy"><span class="badge">Beef BBQ</span></div>
+          <h3>Beef Seekh Kabab</h3><p class="desc">Hand-minced beef, green chillies and fresh coriander over coals.</p>
+          <div class="price">Rs. 800</div>
+          <button class="add-btn" data-add data-id="beef-seekh-kabab" data-name="Beef Seekh Kabab" data-price="800" data-img="assets/home/images/bbq.webp">Add to Cart</button>
+          <span class="qty card-stepper" data-stepper="beef-seekh-kabab"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span>
+        </article>
+        <article class="dish" data-name="Chicken Mayo Roll">
+          <div class="dish-img"><img src="assets/home/images/rolls.webp" alt="Chicken mayo paratha roll cut in half" loading="lazy"><span class="badge">Chicken Roll</span></div>
+          <h3>Chicken Mayo Roll</h3><p class="desc">Grilled chicken strips and mayo wrapped in a flaky paratha.</p>
+          <div class="price">Rs. 330</div>
+          <button class="add-btn" data-add data-id="chicken-mayo-roll" data-name="Chicken Mayo Roll" data-price="330" data-img="assets/home/images/rolls.webp">Add to Cart</button>
+          <span class="qty card-stepper" data-stepper="chicken-mayo-roll"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span>
+        </article>
+        <article class="dish" data-name="Alfredo Pasta">
+          <div class="dish-img"><img src="assets/home/images/pasta.webp" alt="Alfredo pasta with grilled chicken" loading="lazy"><span class="badge">Continental</span></div>
+          <h3>Alfredo Pasta</h3><p class="desc">Penne folded through a creamy alfredo sauce with grilled chicken.</p>
+          <div class="price">Rs. 1,300</div>
+          <button class="add-btn" data-add data-id="alfredo-pasta" data-name="Alfredo Pasta" data-price="1300" data-img="assets/home/images/pasta.webp">Add to Cart</button>
+          <span class="qty card-stepper" data-stepper="alfredo-pasta"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span>
+        </article>
+        <article class="dish" data-name="Knafeh">
+          <div class="dish-img"><img src="assets/home/images/dessert.webp" alt="Knafeh with crushed pistachio in a copper pan" loading="lazy"><span class="badge">Dessert</span></div>
+          <h3>Knafeh</h3><p class="desc">Crisp shredded pastry, molten cheese and pistachio — served warm.</p>
+          <div class="price">Rs. 1,000</div>
+          <button class="add-btn" data-add data-id="knafeh" data-name="Knafeh" data-price="1000" data-img="assets/home/images/dessert.webp">Add to Cart</button>
+          <span class="qty card-stepper" data-stepper="knafeh"><button data-dec aria-label="Decrease quantity">−</button><span data-qty>0</span><button data-inc aria-label="Increase quantity">+</button></span>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======= NEWSLETTER ======= -->
+<section class="newsletter">
+  <div class="wrap reveal">
+    <h2>The Stove Club Letter</h2>
+    <p class="strap">New dishes, late-night offers and menu changes — once in a while, never a flood. Join the list and hear it from the stove first.</p>
+    <form class="nl-form" id="nlForm">
+      <input type="email" id="nlEmail" placeholder="Your email address" aria-label="Email address">
+      <button type="submit">Sign Up</button>
+    </form>
+    <div class="nl-terms"><label><input type="checkbox" id="nlTerms"><span>I agree to receive menu updates and offers from The Stove Club by email.</span></label></div>
+    <p class="nl-thanks" id="nlThanks">Thank you — you are on the list. See you at the stove.</p>
+  </div>
+</section>
+
+<!-- ======= PHOTO STRIP ======= -->
+<div class="strip" aria-hidden="true">
+  <img src="assets/home/images/karahi.webp" alt="" loading="lazy"><img src="assets/home/images/bbq.webp" alt="" loading="lazy"><img src="assets/home/images/dessert.webp" alt="" loading="lazy"><img src="assets/home/images/mandi.webp" alt="" loading="lazy"><img src="assets/home/images/rolls.webp" alt="" loading="lazy">
+</div>
+
+</main>
+
+<div id="app-footer"></div>
+
+<script src="components/layout-components.js"></script>
+<script src="assets/shared/js/layout.js"></script>
+<script src="assets/shared/js/cart.js"></script>
+<script src="assets/home/js/home.js"></script>
+</body>
+</html>

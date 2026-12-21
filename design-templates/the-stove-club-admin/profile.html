@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>My Profile — The Stove Club Admin</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-page="profile">
+<div id="app" style="display:none">
+  <div class="scrim" id="scrim"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="mark">
+        <span class="flame"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3-1.5 4.6-2.6 6C8.6 9.2 8 10.4 8 12a4.5 4.5 0 0 0 9 0c0-1.2-.4-2.2-1-3.1-.4 1-1 1.7-1.9 2.1.3-2.3-.6-5.4-2.1-7.5C11.6 3 12 2 12 2Z"/></svg></span>
+        <div><h2>The Stove Club</h2><small>Admin Console</small></div>
+      </div>
+      <div class="branch-line"><span class="live"></span> Karachi Branch · Open now</div>
+    </div>
+    <nav class="nav" id="mainNav"></nav>
+    <div class="side-foot"><div class="hours"><b>Kitchen hours</b>Open daily · 7:00 PM – 2:00 AM</div></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn hamb" id="hambBtn" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div><h1 id="topTitle">Dashboard</h1><div class="crumb" id="topCrumb">The Stove Club · Karachi</div></div>
+      <div class="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="globalSearch" type="search" placeholder="Search orders, dishes, areas…"></div>
+      <div class="bell-wrap">
+        <button class="icon-btn bell-btn" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13.5 6 9.5"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg><span class="bdot"></span></button>
+        <div class="notif-menu" id="notifMenu">
+          <h4>Notifications</h4>
+          <div class="notif"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h12l1 18H5L6 3Z"/><path d="M9 8h6"/></svg></span><div><b>New order #2041 received</b><span>Ahmed Raza · Rs. 1,460 · 2 min ago (sample)</span></div></div>
+          <div class="notif"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z"/></svg></span><div><b>New 5-star review</b><span>Hira Shahid on Dynamite Chicken · 1 hr ago (sample)</span></div></div>
+          <div class="notif"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="20" r="1.6"/><circle cx="17.5" cy="20" r="1.6"/><path d="M3 3h2.5l2.3 12h10.4l2-8H6"/></svg></span><div><b>Abandoned cart worth Rs. 4,120</b><span>Follow up on WhatsApp · 3 hrs ago (sample)</span></div></div>
+          <button class="btn btn-ghost btn-sm btn-block" onclick="toast('All notifications marked as read')">Mark all as read</button>
+        </div>
+      </div>
+      <button class="status-pill open" id="storePill" title="Manage store availability"><span class="dot"></span><span class="lbl" id="storePillTxt">Store Open</span></button>
+      <div class="avatar-wrap">
+        <button class="avatar" id="avatarBtn" aria-label="Account menu">EM</button>
+        <div class="avatar-menu" id="avatarMenu">
+          <div class="who"><b>Esharib Malik</b><span>Owner · admin@thestoveclub.com.pk</span></div>
+          <a href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg> My Profile</a>
+          <button type="button" id="logoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg> Log Out</button>
+        </div>
+      </div>
+    </header>
+    <div class="content" id="pageHost"></div>
+  </div>
+</div>
+
+<!-- ================= POS ================= -->
+<div class="modal-scrim" id="modalScrim">
+  <!-- Store availability -->
+  <div class="modal" data-modal="storeModal" hidden>
+    <div class="modal-h"><h3>Store Availability</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-b">
+      <p class="sub" style="color:var(--ink2);margin-top:0">Control whether the Karachi branch accepts new orders on the website and counter.</p>
+      <div style="display:flex;align-items:center;gap:14px;background:var(--cream);border:1px solid var(--line2);border-radius:14px;padding:16px">
+        <div style="flex:1"><b id="storeStateTxt">Store is Open</b><div class="muted">Accepting delivery &amp; takeaway orders</div></div>
+        <label class="switch green"><input type="checkbox" id="storeToggle" checked><span class="tr"></span></label>
+      </div>
+      <div class="kv" style="margin-top:18px">
+        <div><span>Today&rsquo;s Hours</span><b>7:00 PM – 2:00 AM</b></div>
+        <div><span>Branch</span><b>Karachi — Gulshan-e-Iqbal</b></div>
+      </div>
+    </div>
+    <div class="modal-f"><button class="btn btn-line" data-close>Close</button><button class="btn btn-gold" onclick="saveStore()">Save Changes</button></div>
+  </div>
+
+  <!-- Order detail -->
+  <div class="modal wide" data-modal="orderModal" hidden>
+    <div class="modal-h"><h3 id="odTitle">Order #—</h3><span class="badge b-pending" id="odStatusBadge">Pending</span><button class="x" data-close>&times;</button></div>
+    <div class="modal-b" id="odBody"></div>
+    <div class="modal-f">
+      <button class="btn btn-line" onclick="toast('Invoice slip ready (sample)')">Invoice Slip</button>
+      <button class="btn btn-line" data-close>Close</button>
+      <button class="btn btn-gold" onclick="toast('Order status updated');closeModals()">Update Order</button>
+    </div>
+  </div>
+
+  <!-- Category -->
+  <div class="modal" data-modal="catModal" hidden>
+    <div class="modal-h"><h3 id="catModalTitle">Create Category</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-b">
+      <div class="field"><label>Category Name <span class="req">*</span></label><input class="inp" id="catName" placeholder="e.g. Chicken Karahi"></div>
+      <div class="field"><label>Display Order</label><input class="inp" type="number" value="1" min="0"></div>
+      <div class="field"><label>Category Image</label><div class="upload" onclick="toast('Image picker would open here (sample)')"><b>Upload image</b>PNG or JPG, square works best</div></div>
+    </div>
+    <div class="modal-f"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-gold" onclick="toast('Category saved');closeModals()">Save Category</button></div>
+  </div>
+
+  <!-- Sub category -->
+  <div class="modal" data-modal="subcatModal" hidden>
+    <div class="modal-h"><h3 id="subcatModalTitle">Create Sub Category</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-b">
+      <div class="field"><label>Parent Category</label><select class="inp" id="subcatParent"></select></div>
+      <div class="field"><label>Sub Category Name <span class="req">*</span></label><input class="inp" id="subcatName" placeholder="e.g. Half / Full"></div>
+      <div class="field"><label>Display Order</label><input class="inp" type="number" value="1" min="0"></div>
+      <div class="field"><label>Image</label><div class="upload" onclick="toast('Image picker would open here (sample)')"><b>Upload image</b>PNG or JPG</div></div>
+    </div>
+    <div class="modal-f"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-gold" onclick="toast('Sub category saved');closeModals()">Save Sub Category</button></div>
+  </div>
+
+  <!-- Branch edit -->
+  <div class="modal wide" data-modal="branchModal" hidden>
+    <div class="modal-h"><h3>Edit Branch</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-b">
+      <div class="form-2">
+        <div class="field"><label>Branch Name</label><input class="inp" value="Karachi"></div>
+        <div class="field"><label>City</label><input class="inp" value="Karachi"></div>
+      </div>
+      <div class="field"><label>Address</label><input class="inp" value="Shop No-16 Block 6 near Ibn-e-Sina Hospital Gulshan-e-Iqbal"></div>
+      <div class="form-2">
+        <div class="field"><label>Phone</label><input class="inp" value="03118135074"></div>
+        <div class="field"><label>Email</label><input class="inp" value="karachi@thestoveclub.com.pk"></div>
+        <div class="field"><label>Latitude</label><input class="inp" value="24.9180"></div>
+        <div class="field"><label>Longitude</label><input class="inp" value="67.0980"></div>
+        <div class="field"><label>Opening Time</label><input class="inp" type="time" value="19:00"></div>
+        <div class="field"><label>Closing Time</label><input class="inp" type="time" value="02:00"></div>
+        <div class="field"><label>Delivery Fee (Rs.)</label><input class="inp" type="number" value="150"></div>
+        <div class="field"><label>Minimum Order (Rs.)</label><input class="inp" type="number" value="500"></div>
+      </div>
+      <label class="check"><span>Branch Active</span><label class="switch green" style="margin-left:6px"><input type="checkbox" checked><span class="tr"></span></label></label>
+    </div>
+    <div class="modal-f"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-gold" onclick="toast('Branch details saved');closeModals()">Save Branch</button></div>
+  </div>
+
+  <!-- City -->
+  <div class="modal" data-modal="cityModal" hidden>
+    <div class="modal-h"><h3 id="cityModalTitle">Create City</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-b"><div class="field"><label>City Name <span class="req">*</span></label><input class="inp" id="cityName" placeholder="e.g. Karachi"></div></div>
+    <div class="modal-f"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-gold" onclick="toast('City saved');closeModals()">Save City</button></div>
+  </div>
+
+  <!-- Area -->
+  <div class="modal" data-modal="areaModal" hidden>
+    <div class="modal-h"><h3 id="areaModalTitle">Create Area</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-b">
+      <div class="field"><label>City</label><select class="inp"><option>Karachi</option></select></div>
+      <div class="field"><label>Area Name <span class="req">*</span></label><input class="inp" id="areaName" placeholder="e.g. Gulshan-e-Iqbal"></div>
+      <div class="form-2">
+        <div class="field"><label>Latitude</label><input class="inp" id="areaLat" placeholder="24.9180"></div>
+        <div class="field"><label>Longitude</label><input class="inp" id="areaLng" placeholder="67.0980"></div>
+      </div>
+      <div class="field"><label>Current Location</label><div class="map-ph"><span style="margin-top:64px">Map preview — pin sits at the latitude / longitude above</span></div></div>
+    </div>
+    <div class="modal-f"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-gold" onclick="toast('Area saved');closeModals()">Save Area</button></div>
+  </div>
+
+  <!-- Delivery fee -->
+  <div class="modal" data-modal="feeModal" hidden>
+    <div class="modal-h"><h3 id="feeModalTitle">Set Delivery Fee</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-b">
+      <div class="field"><label>City</label><select class="inp"><option>Karachi</option></select></div>
+      <div class="field"><label>Area</label><select class="inp" id="feeArea"></select></div>
+      <div class="field"><label>Delivery Fee (Rs.)</label><input class="inp" type="number" id="feeVal" value="150"></div>
+    </div>
+    <div class="modal-f"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-gold" onclick="toast('Delivery fee saved');closeModals()">Save Fee</button></div>
+  </div>
+
+  <!-- Printer -->
+  <div class="modal" data-modal="printerModal" hidden>
+    <div class="modal-h"><h3>Printer Settings</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-b">
+      <div class="form-2">
+        <div class="field"><label>Printer Type</label><select class="inp"><option>Thermal Receipt Printer</option><option>Kitchen Printer</option><option>Standard Printer</option></select></div>
+        <div class="field"><label>Connection</label><select class="inp"><option>USB</option><option>Network / Wi-Fi</option><option>Bluetooth</option></select></div>
+        <div class="field"><label>Paper Size</label><select class="inp"><option>80mm</option><option>58mm</option></select></div>
+        <div class="field"><label>Copies per Order</label><input class="inp" type="number" value="2" min="1"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;background:var(--cream);border:1px solid var(--line2);border-radius:13px;padding:14px 16px">
+        <div style="flex:1"><b>Auto-print new orders</b><div class="muted">Print a kitchen slip as soon as an order is accepted</div></div>
+        <label class="switch green"><input type="checkbox" checked><span class="tr"></span></label>
+      </div>
+    </div>
+    <div class="modal-f"><button class="btn btn-line" onclick="toast('Test slip sent (sample)')">Test Slip</button><button class="btn btn-gold" onclick="toast('Printer settings saved');closeModals()">Save Settings</button></div>
+  </div>
+
+  <!-- Delete confirm -->
+  <div class="modal" data-modal="deleteModal" hidden style="max-width:440px">
+    <div class="modal-b" style="text-align:center;padding-top:30px">
+      <div style="width:58px;height:58px;border-radius:50%;background:var(--red-bg);color:var(--red);display:flex;align-items:center;justify-content:center;margin:0 auto 13px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></div>
+      <h3 style="margin:0 0 6px;font-size:21px">Delete this item?</h3>
+      <p style="color:var(--ink2);margin:0" id="deleteMsg">This action cannot be undone.</p>
+    </div>
+    <div class="modal-f" style="justify-content:center">
+      <button class="btn btn-line" data-close>Cancel</button>
+      <button class="btn btn-danger" onclick="toast('Item deleted (sample)','err');closeModals()">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script src="js/main.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

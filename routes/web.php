@@ -72,6 +72,9 @@ Route::get('/get-products', [PosController::class, 'getProducts'])->name('orders
 // Route::prefix('Teamuran/{domain}')->group(function () {
     
     Route::get('/', [RestaurantController::class, 'domain'])->name('restaurant.home');
+    Route::get('/menu', [RestaurantController::class, 'menu'])->name('restaurant.menu');
+    Route::get('/about', [RestaurantController::class, 'about'])->name('restaurant.about');
+    Route::get('/contact', [RestaurantController::class, 'contact'])->name('restaurant.contact');
     Route::get('/checkout', [CartController::class, 'checkout'])->name('restaurant.checkout');
     Route::post('/order-place', [CartController::class, 'placeOrder'])->name('restaurant.order.place');
 
@@ -80,56 +83,33 @@ Route::get('/get-products', [PosController::class, 'getProducts'])->name('orders
     Route::get('/Customer/register', [CustomerController::class, 'registerpage'])->name('restaurant.customer.register');
 // });
 
-Route::get('/integrations', function() {
-        return view('restourent.integration.index'); // Path adjust kar lein
-    })->name('view.integrations');
-
-    // Data update karne ke liye
-    Route::post('/update-integrations', [RestaurantController::class, 'updateIntegrations'])
-         ->name('update.integrations');
-
-
-// restaurant websites route
-// Route::get('/Teamuran/{domain}', [UserController::class, 'domain'])->name('domain.home');
-Route::get('/orders', [OrderController::class, 'index'])->name('order.home');
-Route::post('/orders/store', [OrderController::class, 'store'])->name('order.place');
-// web.php ya api.php
-Route::POST('orders/pos/store', [OrderController::class, 'storePOSOrder'])->name('orders.pos.store');
-Route::get('/orders/create', [OrderController::class, 'create'])->name('order.create');
-
-Route::get('/orders/{id}/print-data', [App\Http\Controllers\OrderController::class, 'getPrintData'])->name('orders.print-data');
-
-
-
-
 Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::get('/integrations', function() {
+        return view('restourent.integration.index');
+    })->name('view.integrations');
+    Route::post('/update-integrations', [RestaurantController::class, 'updateIntegrations'])->name('update.integrations');
+
+    Route::get('/orders', [OrderController::class, 'index'])->name('order.home');
+    Route::POST('orders/pos/store', [OrderController::class, 'storePOSOrder'])->name('orders.pos.store');
+    Route::get('/orders/create', [OrderController::class, 'create'])->name('order.create');
+    Route::get('/orders/{id}/print-data', [App\Http\Controllers\OrderController::class, 'getPrintData'])->name('orders.print-data');
+
+    Route::get('/Product',[ProductController::class,'index'])->name('Product.home');
+    Route::get('/Product/create',[ProductController::class,'create'])->name('Product.create');
+    Route::get('/Product/delete/{id}', [ProductController::class, 'delete'])->name('delete.Product');
+    Route::post('/Product/store',[ProductController::class,'store'])->name("store.Product");
+    Route::get('/restaurant/product/{id}/edit', [ProductController::class, 'edit'])->name('edit.Product');
+
+    Route::get('/Categories',[CategoryController::class,'index'])->name('Category.home');
+    Route::get('/Category/delete/{id}', [CategoryController::class, 'delete'])->name('delete.Category');
+    Route::post('/Category/store',[CategoryController::class,'store'])->name("store.Category");
+    Route::post('/category/update-status', [CategoryController::class, 'updateStatus'])->name('category.updateStatus');
+
+    Route::get('/Subcategory',[SubcategoryController::class,'index'])->name('Subcategory.home');
+    Route::get('/Subcategory/delete/{id}', [SubcategoryController::class, 'delete'])->name('delete.Subcategory');
+    Route::post('/Subcategory/store',[SubcategoryController::class,'store'])->name("store.Subcategory");
 });
-
-
-// Route::get('/Role', [RoleController::class, 'index'])->name('role.index');
-
-
-
-
-route::get('/Product',[ProductController::class,'index'])->name('Product.home');
-route::get('/Product/create',[ProductController::class,'create'])->name('Product.create');
-Route::get('/Product/delete/{id}', [ProductController::class, 'delete'])->name('delete.Product');
-route::post('/Product/store',[ProductController::class,'store'])->name("store.Product");
-Route::get('/restaurant/product/{id}/edit', [ProductController::class, 'edit'])->name('edit.Product');
-
-
-route::get('/Categories',[CategoryController::class,'index'])->name('Category.home');
-Route::get('/Category/delete/{id}', [CategoryController::class, 'delete'])->name('delete.Category');
-route::post('/Category/store',[CategoryController::class,'store'])->name("store.Category");
-Route::post('/category/update-status', [CategoryController::class, 'updateStatus'])->name('category.updateStatus');
-
-
-route::get('/Subcategory',[SubcategoryController::class,'index'])->name('Subcategory.home');
-Route::get('/Subcategory/delete/{id}', [SubcategoryController::class, 'delete'])->name('delete.Subcategory');
-route::post('/Subcategory/store',[SubcategoryController::class,'store'])->name("store.Subcategory");
+Route::post('/orders/store', [OrderController::class, 'store'])->name('order.place');
 Route::get('/get-subcategories/{category_id}', [SubcategoryController::class, 'getSubcategories']);
 
 
@@ -208,33 +188,45 @@ Route::group(['prefix' => 'cart'], function () {
 });
 Route::post('/set-order-type', [App\Http\Controllers\CartController::class, 'setOrderType']);
 
-Route::get('/cities', [CityController::class, 'index'])->name('index.City');
-Route::post('/cities/store', [CityController::class, 'store'])->name('store.City');
-Route::get('/cities/delete/{id}', [CityController::class, 'delete'])->name('delete.City');
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    Route::get('/cities', [CityController::class, 'index'])->name('index.City');
+    Route::post('/cities/store', [CityController::class, 'store'])->name('store.City');
+    Route::get('/cities/delete/{id}', [CityController::class, 'delete'])->name('delete.City');
+
+    Route::get('/areas', [AreaController::class, 'index'])->name('index.Area');
+    Route::post('/areas/store', [AreaController::class, 'store'])->name('store.Area');
+    Route::get('/areas/delete/{id}', [AreaController::class, 'delete'])->name('delete.Area');
+
+    Route::get('/delivery-areas', [RestaurantAreaController::class, 'index'])->name('index.RestaurantArea');
+    Route::post('/delivery-areas/store', [RestaurantAreaController::class, 'store'])->name('store.RestaurantArea');
+    Route::get('/delivery-areas/delete/{id}', [RestaurantAreaController::class, 'delete'])->name('delete.RestaurantArea');
+    Route::post('/delivery-areas/branch-extra-fee', [RestaurantAreaController::class, 'updateBranchExtraFee'])->name('branch.extraFee');
+
+    Route::get('/branches', [BranchController::class, 'index'])->name('index.Branch');
+    Route::post('/branches/store', [BranchController::class, 'store'])->name('store.Branch');
+    Route::get('/branches/delete/{id}', [BranchController::class, 'delete'])->name('delete.Branch');
+    Route::post('/branches/{id}/toggle-close', [BranchController::class, 'toggleClose'])->name('branches.toggleClose');
+    Route::post('/branch/update-status', [RestaurantDashboardController::class, 'updateStatus'])->name('update.user.status');
+    Route::post('/restaurant/availability', [RestaurantDashboardController::class, 'updateAvailability'])->name('restaurant.availability');
+    Route::get('/theme-settings', [RestaurantDashboardController::class, 'themeSettings'])->name('theme.settings');
+    Route::post('/theme-settings', [RestaurantDashboardController::class, 'saveThemeSettings'])->name('theme.settings.save');
+    Route::post('/printer-setup-complete', [App\Http\Controllers\BranchController::class, 'updatePrinterStatus']);
+    Route::get('/printer-settings', [App\Http\Controllers\BranchController::class, 'getPrinterSettings']);
+    Route::post('/printer-settings', [App\Http\Controllers\BranchController::class, 'savePrinterSettings']);
+    Route::post('/product/update-status', [ProductController::class, 'updateStatus'])->name('product.updateStatus');
+    Route::get('/branches/{id}', [BranchController::class, 'show'])->name('branches.show');
+    Route::get('/restaurant/show/analytics/{id}', [BranchController::class, 'showRestaurant'])->name('restaurant.show.analytics');
+});
+
 Route::get('/get-areas/{city_id}', [CityController::class, 'getAreas']);
-// web.php
 Route::get('/get-delivery-fee/{area_id}', [CityController::class, 'getDeliveryFee'])->name('get.delivery.fee');
-Route::get('/areas', [AreaController::class, 'index'])->name('index.Area');
-Route::post('/areas/store', [AreaController::class, 'store'])->name('store.Area');
-Route::get('/areas/delete/{id}', [AreaController::class, 'delete'])->name('delete.Area');
-
-Route::get('/delivery-areas', [RestaurantAreaController::class, 'index'])->name('index.RestaurantArea');
-Route::post('/delivery-areas/store', [RestaurantAreaController::class, 'store'])->name('store.RestaurantArea');
-Route::get('/delivery-areas/delete/{id}', [RestaurantAreaController::class, 'delete'])->name('delete.RestaurantArea');
-
-Route::get('/branches', [BranchController::class, 'index'])->name('index.Branch');
-Route::post('/branches/store', [BranchController::class, 'store'])->name('store.Branch');
-Route::get('/branches/delete/{id}', [BranchController::class, 'delete'])->name('delete.Branch');
-Route::post('/branch/update-status', [RestaurantDashboardController::class, 'updateStatus'])->name('update.user.status');
-Route::post('/printer-setup-complete', [App\Http\Controllers\BranchController::class, 'updatePrinterStatus']);
-Route::get('/printer-settings', [App\Http\Controllers\BranchController::class, 'getPrinterSettings']);
-Route::post('/printer-settings', [App\Http\Controllers\BranchController::class, 'savePrinterSettings']);
 Route::get('get-areas-by-city/{city_id}', function($city_id) {
     return \App\Models\Area::where('city_id', $city_id)->get();
 });
-Route::post('/product/update-status', [ProductController::class, 'updateStatus'])->name('product.updateStatus');
-Route::get('/branches/{id}', [BranchController::class, 'show'])->name('branches.show');
-Route::get('/restaurant/show/analytics/{id}', [BranchController::class, 'showRestaurant'])->name('restaurant.show.analytics');
 
 
 
@@ -279,6 +271,26 @@ Route::get('/dashboard', function () {
 // Only users with role 'branch' can enter
 // Branch ke liye
 // Admin
+Route::get('/admin', function () {
+    if (auth()->check() && auth()->user()->hasRole('super-admin')) {
+        return redirect()->route('admin.dashboard');
+    }
+    return redirect()->route('admin.login');
+})->name('admin.entry');
+
+Route::get('/admin/login', function (\Illuminate\Http\Request $request) {
+    if (auth()->check()) {
+        if (auth()->user()->hasRole('super-admin')) {
+            return redirect()->route('admin.dashboard');
+        }
+        auth()->guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+    }
+    session(['url.intended' => route('admin.dashboard')]);
+    return redirect()->route('login')->with('status', 'Please sign in with your Super Admin account.');
+})->name('admin.login');
+
 Route::get('/admin/dashboard', [BranchdashboardsController::class, 'admindashboard'])
     ->middleware(['auth', 'role:super-admin'])
     ->name('admin.dashboard');
@@ -323,33 +335,18 @@ Route::get('/revenue/pdf', [RevenueController::class, 'downloadPDF'])->name('rev
 
 
 // Views load karne ke liye
-Route::get('/orders/report', [RevenueController::class, 'revenueReport'])->name('revenue.report');
-// Route::get('/orders/takeaway', [RevenueController::class, 'takeawayView'])->name('orders.takeaway');
-
-
-
-
 Route::post('/User/update', [UserController::class,'update_user'])->name('update.user');
 Route::middleware(['auth'])->group(function () {
-
-    // Staff Management Routes
     Route::prefix('staff')->group(function () {
-        // View all staff
         Route::get('/', [StaffController::class, 'index'])->name('index.Staff');
-        
-        // Store or Update staff (Unified method like your Category CRUD)
         Route::post('/store', [StaffController::class, 'store'])->name('store.Staff');
-        
-        // Delete staff
         Route::get('/delete/{id}', [StaffController::class, 'delete'])->name('delete.Staff');
     });
-
 });
+Route::redirect('/orders/report', '/revenue')->name('revenue.report');
 Route::get('/orders/Area', [RevenueController::class, 'branchAreaReporting'])->name('restaurant.area.report');
-
-Route::get('/orders/report', [RevenueController::class, 'revenueReport'])->name('revenue.report');
 Route::get('/orders/advanced', [RevenueController::class, 'advancedReporting'])->name('advanced.report');
-Route::get('/orders/restaurent', [RevenueController::class, 'restaurantAdminReporting'])->name('restaurant.admin.report');
+Route::redirect('/orders/restaurent', '/revenue')->name('restaurant.admin.report');
 
 Route::post('/assign-rider', [OrderController::class, 'assignRider']);
 Route::get('/reviews', [App\Http\Controllers\ReviewController::class, 'index'])->name('reviews.index');
@@ -374,4 +371,31 @@ Route::get('/get-all-areas-coords', [AreaController::class, 'getAllAreasCoords']
 
 Route::post('/meta/page-view', [MetaConversionsController::class, 'pageView'])
     ->name('meta.pageview');
+
+// Serve /public/* assets cleanly when running locally via `php artisan serve` (public/ docroot)
+Route::get('/public/{path}', function (string $path) {
+    $fullPath = public_path($path);
+    if (!is_file($fullPath)) {
+        abort(404);
+    }
+    $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+    $mimeMap = [
+        'css'   => 'text/css; charset=UTF-8',
+        'js'    => 'application/javascript; charset=UTF-8',
+        'json'  => 'application/json',
+        'svg'   => 'image/svg+xml',
+        'png'   => 'image/png',
+        'jpg'   => 'image/jpeg',
+        'jpeg'  => 'image/jpeg',
+        'webp'  => 'image/webp',
+        'gif'   => 'image/gif',
+        'woff2' => 'font/woff2',
+        'woff'  => 'font/woff',
+        'ttf'   => 'font/ttf',
+        'mp3'   => 'audio/mpeg',
+    ];
+    $headers = isset($mimeMap[$ext]) ? ['Content-Type' => $mimeMap[$ext]] : [];
+    return response()->file($fullPath, $headers);
+})->where('path', '.*');
+
 require __DIR__.'/auth.php';

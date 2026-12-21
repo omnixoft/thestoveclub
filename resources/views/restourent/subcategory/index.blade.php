@@ -1,146 +1,105 @@
-@extends('layouts.app')
+@extends('layouts.admin_new')
+
+@section('title', 'Sub Categories')
+@section('page-title', 'Sub Categories')
+@section('page-subtitle', 'Group dishes inside a category')
 
 @section('content')
-<div class="content-body">
-    <div class="container-fluid">
-        <div class="row">
-            <div class="modal fade" id="subcategoryModal">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title">Add Subcategory</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <form class="myform" action="{{ route('store.Subcategory') }}" method="POST" enctype="multipart/form-data">
-                            @csrf
-                            <div class="modal-body">
-                                <input type="hidden" name="edit_id" id="edit_id" />
-                                
-                                <div class="mb-3">
-                                    <label class="form-label text-muted">Restaurant: <strong>{{ Auth::user()->restaurant->name ?? 'Default' }}</strong></label>
-                                </div>
+<div class="page-head">
+  <div>
+    <h2>Sub Categories</h2>
+    <p>Organize sub-groups under your main menu categories.</p>
+  </div>
+  <div class="sp">
+    <button type="button" class="btn btn-gold" onclick="openSubModal()">+ Add Sub Category</button>
+  </div>
+</div>
 
-                                <div class="mb-3">
-                                    <label class="form-label">Parent Category</label>
-                                    <select name="category_id" id="category_id" class="form-control" required>
-                                        <option value="">Select Category</option>
-                                        @foreach($categories as $cat)
-                                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Subcategory Name</label>
-                                    <input type="text" name="name" class="form-control" id="name" required />
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Display Order</label>
-                                    <input type="number" name="sort_order" class="form-control" id="sort_order" value="0" />
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Subcategory Image</label>
-                                    <input type="file" name="image" class="form-control" />
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                                <button type="submit" class="btn btn-success">Save Changes</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header">
-                        <h4 class="card-title">Subcategories</h4>
-                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#subcategoryModal" onclick="resetForm()">Create New</button>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table id="example3" class="table table-bordered text-center">
-                                <thead>
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Parent Category</th>
-                                        <th>Name</th>
-                                        <th>Image</th>
-                                        <th>Order</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($Subcategory as $item)
-                                    <tr>
-                                        <td class="id">{{ $item->id }}</td>
-                                        <td>{{ $item->category->name }}</td>
-                                        <td class="name">{{ $item->name }}</td>
-                                        <td>
-                                            <img src="{{ asset('public/restaurant/subcategories/'.$item->image) }}" width="50" class="rounded">
-                                        </td>
-                                        <td class="sort_order">{{ $item->sort_order }}</td>
-                                        <td>
-                                            <div class="d-flex justify-content-center">
-                                                <button class="btn btn-primary btn-xs sharp me-1 edit-btn" 
-                                                    data-id="{{ $item->id }}"
-                                                    data-name="{{ $item->name }}"
-                                                    data-cat="{{ $item->category_id }}"
-                                                    data-order="{{ $item->sort_order }}">
-                                                    <i class="fa fa-pencil"></i>
-                                                </button>
-                                                <a href="javascript:void(0)" class="btn btn-danger btn-xs sharp"
-                                                   data-url="{{ route('delete.Subcategory', $item->id) }}"
-                                                    data-method="GET" 
-                                                   data-msg="Delete this subcategory?" onclick="logoutAndDeleteFunction(this)">
-                                                    <i class="fa fa-trash"></i>
-                                                </a>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="card pad">
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>#</th><th>Sub Category</th><th>Parent Category</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        @forelse($Subcategory as $sub)
+          <tr>
+            <td>{{ $loop->iteration }}</td>
+            <td><strong>{{ $sub->name }}</strong></td>
+            <td><span class="badge b-plain">{{ $sub->category->name ?? 'N/A' }}</span></td>
+            <td>
+              <div class="act-row">
+                <button type="button" class="act-btn" title="Edit Sub Category" aria-label="Edit Sub Category" onclick='openSubModal(@json($sub))'>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button type="button" class="act-btn danger" title="Delete Sub Category" aria-label="Delete Sub Category" onclick="deleteSub({{ $sub->id }})">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        @empty
+          <tr><td colspan="4" class="muted" style="text-align:center;padding:28px">No sub categories yet.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
+  </div>
 </div>
 @endsection
 
-@section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="{{ asset('public/assets/mycode.js') }}"></script>
+@push('modals')
+<div class="modal" data-modal="subModal" hidden>
+  <div class="modal-h"><h3 id="subModalTitle">Add Sub Category</h3><button type="button" class="x" data-close>&times;</button></div>
+  <form id="subForm">
+    @csrf
+    <input type="hidden" name="edit_id" id="subEditId">
+    <div class="modal-b">
+      <div class="field">
+        <label for="subCatId">Category</label>
+        <select class="inp" id="subCatId" name="category_id" required>
+          <option value="">Select Category</option>
+          @foreach($categories as $c)
+            <option value="{{ $c->id }}">{{ $c->name }}</option>
+          @endforeach
+        </select>
+      </div>
+      <div class="field">
+        <label for="subName">Sub Category Name</label>
+        <input class="inp" id="subName" name="name" required placeholder="e.g. Boneless Karahi">
+      </div>
+    </div>
+    <div class="modal-f">
+      <button type="button" class="btn btn-line" data-close>Cancel</button>
+      <button type="submit" class="btn btn-gold">Save</button>
+    </div>
+  </form>
+</div>
+@endpush
+
+@push('scripts')
 <script>
-$(document).ready(function() {
-    // Ajax Form Submit
-    $(document).on('submit', '.myform', function(e) {
-        e.preventDefault();
-        var formdata = new FormData(this);
-        myAjax($(this).attr('action'), formdata, 'POST');
-    });
+(function(){
+  window.openSubModal = function(sub){
+    document.getElementById('subForm').reset();
+    document.getElementById('subEditId').value = sub ? sub.id : '';
+    document.getElementById('subCatId').value = sub ? sub.category_id : '';
+    document.getElementById('subName').value = sub ? sub.name : '';
+    document.getElementById('subModalTitle').textContent = sub ? 'Edit Sub Category' : 'Add Sub Category';
+    openAdminModal('subModal');
+  };
 
-    // Edit Logic
-    $(document).on('click', '.edit-btn', function() {
-        $('#edit_id').val($(this).data('id'));
-        $('#name').val($(this).data('name'));
-        $('#category_id').val($(this).data('cat'));
-        $('#sort_order').val($(this).data('order'));
-        
-        $(".modal-title").text("Edit Subcategory");
-        $("#subcategoryModal").modal("show");
-    });
-});
+  document.getElementById('subForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    $.post("{{ route('store.Subcategory') }}", $(this).serialize(), function(res){
+      if (res.errors) { toast(Object.values(res.errors)[0][0], 'err'); return; }
+      location.reload();
+    }).fail(function(){ toast('Failed to save sub category', 'err'); });
+  });
 
-function resetForm() {
-    $('.myform')[0].reset();
-    $('#edit_id').val('');
-    $(".modal-title").text("Add Subcategory");
-}
+  window.deleteSub = function(id){
+    if (!confirm('Delete this sub category?')) return;
+    $.get("{{ url('Subcategory/delete') }}/" + id, function(){ location.reload(); });
+  };
+})();
 </script>
-@endsection
+@endpush

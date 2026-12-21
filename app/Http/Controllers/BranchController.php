@@ -146,10 +146,16 @@ public function store(Request $request)
 
     $branch->name = $request->name;
     $branch->city_id = $request->city_id;
-    $branch->area_id = json_encode($request->area_id); 
-    $branch->Location = $request->location;
+    $branch->area_id = json_encode($request->area_id);
+    $branch->location = $request->location ?? $request->address;
     $branch->phone = $request->phone;
+    $branch->opening_time = $request->input('opening_time') ?: '19:00:00';
+    $branch->closing_time = $request->input('closing_time') ?: '02:00:00';
+    $branch->extra_delivery_fee = max(0, (int) $request->input('extra_delivery_fee', 0));
+    $branch->is_closed = $request->boolean('is_closed') ? 1 : 0;
+    $branch->close_reason = $request->boolean('is_closed') ? $request->close_reason : null;
     $branch->save();
+    \App\Support\WebsiteCache::clearHomepage($authResId);
 
     // 2. Save or Update Manager User
     if($request->filled('user_id')){
@@ -162,7 +168,7 @@ public function store(Request $request)
 
     $user->name = $request->name . " Manager";
     $user->email = $request->email;
-    $user->status = $request->status;
+    $user->status = $request->input('status', 'active');
     
     if ($request->filled('password')) {
         $user->password = Hash::make($request->password);
@@ -303,5 +309,25 @@ public function delete($id)
     }
 
     return response()->json(['error' => 'Branch not found'], 404);
+}
+
+public function toggleClose(Request $request, $id)
+{
+    $authResId = Auth::user()->restaurant_id;
+    $branch = Branch::where('restaurant_id', $authResId)->where('id', $id)->firstOrFail();
+
+    $isClosed = $request->boolean('is_closed') ? 1 : 0;
+    $branch->is_closed = $isClosed;
+    $branch->close_reason = $isClosed ? trim((string) $request->input('close_reason', '')) : null;
+    $branch->save();
+
+    \App\Support\WebsiteCache::clearHomepage($authResId);
+
+    return response()->json([
+        'status' => 'success',
+        'is_closed' => $branch->is_closed,
+        'close_reason' => $branch->close_reason,
+        'message' => $isClosed ? 'Branch closed with reason saved.' : 'Branch reopened.',
+    ]);
 }
 }

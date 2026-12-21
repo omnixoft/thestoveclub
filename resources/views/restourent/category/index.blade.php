@@ -1,186 +1,137 @@
-@extends('layouts.app')
+@extends('layouts.admin_new')
+
+@section('title', 'Categories')
+@section('page-title', 'Categories')
+@section('page-subtitle', $Category->count() . ' menu categories')
 
 @section('content')
-<div class="content-body">
-    <div class="container-fluid">
-        <div class="row">
-            
-            <div class="modal fade" id="exampleModalpopover">
-                <div class="modal-dialog modal-dialog-centered" role="document">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title">Create Category</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <form class="myform" action="{{ route('store.Category') }}" method="POST" enctype="multipart/form-data">
-                            @csrf
-                            <div class="modal-body">
-                                <input type="hidden" name="edit_id" id="edit_id" />
-                                
-                                <div class="mb-3">
-                                    <label class="form-label text-muted">Adding to Restaurant: <strong>{{ Auth::user()->restaurant->name ?? 'N/A' }}</strong></label>
-                                </div>
+<div class="page-head">
+  <div>
+    <h2>Menu Categories</h2>
+    <p>Manage category order, visibility and names on the storefront.</p>
+  </div>
+  <div class="sp">
+    <button type="button" class="btn btn-gold" onclick="openCatModal()">+ Add Category</button>
+  </div>
+</div>
 
-                                <div class="mb-3">
-                                    <label class="form-label">Category Name <span class="text-danger">*</span></label>
-                                    <input type="text" name="name" class="form-control" id="name" required />
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Display Order</label>
-                                    <input type="number" name="sort_order" class="form-control" id="sort_order" value="0" required />
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Category Image</label>
-                                    <input type="file" name="image" class="form-control" />
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-danger light" data-bs-dismiss="modal">Close</button>
-                                <button type="submit" class="btn btn-primary">Save Changes</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header">
-                        <h4 class="card-title">Categories</h4>
-                        <button type="button" class="btn btn-primary mb-2" data-bs-toggle="modal" data-bs-target="#exampleModalpopover" onclick="resetForm()">Create</button>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table id="example3" class="display text-center" style="min-width: 845px">
-                                <thead>
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Restaurant</th>
-                                        <th>Name</th>
-                                        <th>Image</th>
-                                        <th>Display Order</th>
-                                        <th>Status</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($Category as $item)
-                                    <tr>
-                                        <td class="id">{{ $item->id }}</td>
-                                        <td>{{ $item->restaurant->name ?? 'N/A' }}</td>
-                                        <td class="name_text">{{ $item->name }}</td>
-                                        <td> 
-                                            <img src="{{ asset('public/restaurant/categories/'.$item->image) }}" width="50" height="50" class="rounded">
-                                        </td>
-                                        <td class="order_text">{{ $item->sort_order }}</td>
-                                        <td>
-                                            <div class="form-check form-switch d-flex justify-content-center">
-                                                <input class="form-check-input toggle-category-status" type="checkbox"
-                                                    data-id="{{ $item->id }}" {{ $item->status ? 'checked' : '' }}
-                                                    style="cursor: pointer; transform: scale(1.2);">
-                                                <span class="ms-2 status-label {{ $item->status ? 'text-success' : 'text-danger' }}">
-                                                    {{ $item->status ? 'Available' : 'Unavailable' }}
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="d-flex justify-content-center">
-                                                <a href="javascript:void(0)" class="btn btn-primary shadow btn-xs sharp me-1 edit-btn"
-                                                   data-id="{{ $item->id }}"
-                                                   data-name="{{ $item->name }}"
-                                                   data-order="{{ $item->sort_order }}">
-                                                    <i class="fa fa-pencil"></i>
-                                                </a>
-                                                <a href="javascript:void(0)" class="btn btn-danger shadow btn-xs sharp"
-                                                   data-url="{{ route('delete.Category', $item->id) }}"
-                                                      data-method="GET" 
-                                                   data-msg="Are you sure you want to delete this category?"
-                                                   onclick="logoutAndDeleteFunction(this)">
-                                                    <i class="fa fa-trash"></i>
-                                                </a>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="card pad">
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>#</th><th>Name</th><th>Sort Order</th><th>Availability</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        @forelse($Category as $cat)
+          @php
+            $catImg = $cat->image
+                ? asset('restaurant/categories/'.$cat->image)
+                : asset('website-assets/assets/home/images/karahi.webp');
+          @endphp
+          <tr>
+            <td>{{ $loop->iteration }}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:12px">
+                <img src="{{ $catImg }}" alt="{{ $cat->name }}" onerror="this.src='{{ asset('website-assets/assets/home/images/karahi.webp') }}'" style="width:42px;height:42px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex-shrink:0">
+                <strong>{{ $cat->name }}</strong>
+              </div>
+            </td>
+            <td>{{ $cat->sort_order ?? 0 }}</td>
+            <td>
+              <label class="switch">
+                <input type="checkbox" @checked($cat->status == 1) onchange="toggleCatStatus({{ $cat->id }}, this.checked)">
+                <span class="tr"></span>
+              </label>
+            </td>
+            <td>
+              <div class="act-row">
+                <button type="button" class="act-btn" title="Edit Category" aria-label="Edit Category" onclick='openCatModal(@json($cat))'>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button type="button" class="act-btn danger" title="Delete Category" aria-label="Delete Category" onclick="deleteCat({{ $cat->id }})">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        @empty
+          <tr><td colspan="5" class="muted" style="text-align:center;padding:28px">No categories yet.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
+  </div>
 </div>
 @endsection
 
-@section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="{{ asset('public/assets/mycode.js') }}"></script>
+@push('modals')
+<div class="modal" data-modal="catModal" hidden>
+  <div class="modal-h"><h3 id="catModalTitle">Add Category</h3><button type="button" class="x" data-close>&times;</button></div>
+  <form id="catForm" enctype="multipart/form-data">
+    @csrf
+    <input type="hidden" name="edit_id" id="catEditId">
+    <div class="modal-b">
+      <div class="field">
+        <label for="catName">Category Name</label>
+        <input class="inp" id="catName" name="name" required placeholder="e.g. Chicken Karahi">
+      </div>
+      <div class="field">
+        <label for="catSort">Sort Order</label>
+        <input class="inp" id="catSort" name="sort_order" type="number" value="0">
+      </div>
+      <div class="field">
+        <label for="catImage">Banner Image (optional)</label>
+        <input class="inp" id="catImage" name="image" type="file" accept="image/*">
+      </div>
+    </div>
+    <div class="modal-f">
+      <button type="button" class="btn btn-line" data-close>Cancel</button>
+      <button type="submit" class="btn btn-gold">Save Category</button>
+    </div>
+  </form>
+</div>
+@endpush
+
+@push('scripts')
 <script>
-    $(document).ready(function() {
-        // Form Submit
-        $(document).on('submit', '.myform', function(e) {
-            e.preventDefault();
-            var formdata = new FormData(this);
-            var url = $(this).attr('action');
-            $(this).find(':submit').attr('disabled', true).text('Processing...');
-            myAjax(url, formdata, 'POST'); 
-        });
+(function(){
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
 
-        // Edit Button Click - Proper Data Picking
-        $(document).on('click', '.edit-btn', function() {
-            var id = $(this).data('id');
-            var name = $(this).data('name');
-            var order = $(this).data('order');
+  window.openCatModal = function(cat){
+    document.getElementById('catForm').reset();
+    document.getElementById('catEditId').value = cat ? cat.id : '';
+    document.getElementById('catName').value = cat ? cat.name : '';
+    document.getElementById('catSort').value = cat ? (cat.sort_order || 0) : 0;
+    document.getElementById('catModalTitle').textContent = cat ? 'Edit Category' : 'Add Category';
+    openAdminModal('catModal');
+  };
 
-            $('#edit_id').val(id);
-            $('#name').val(name);
-            $('#sort_order').val(order);
-
-            $(".modal-title").text("Edit Category");
-            $("#exampleModalpopover").modal("show");
-        });
+  document.getElementById('catForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    $.ajax({
+      url: "{{ route('store.Category') }}",
+      method: "POST",
+      data: new FormData(this),
+      processData: false,
+      contentType: false,
+      success: function(res){
+        if (res.errors) { toast(Object.values(res.errors)[0][0], 'err'); return; }
+        toast('Category saved');
+        location.reload();
+      },
+      error: function(){ toast('Failed to save category', 'err'); }
     });
+  });
 
-    // Reset form for new creation
-    function resetForm() {
-        $('.myform')[0].reset();
-        $('#edit_id').val('');
-        $(".modal-title").text("Create Category");
-    }
+  window.toggleCatStatus = function(id, checked){
+    $.post("{{ route('category.updateStatus') }}", { _token: csrf, category_id: id, status: checked ? 1 : 0 }, function(){
+      toast(checked ? 'Category enabled' : 'Category disabled');
+    }).fail(function(){ toast('Failed to update status', 'err'); });
+  };
 
-    $(document).on('change', '.toggle-category-status', function() {
-        let status = $(this).prop('checked') ? 1 : 0;
-        let categoryId = $(this).data('id');
-        let label = $(this).siblings('.status-label');
-        let $toggle = $(this);
-
-        $.ajax({
-            type: "POST",
-            dataType: "json",
-            url: "{{ route('category.updateStatus') }}",
-            data: {
-                '_token': '{{ csrf_token() }}',
-                'status': status,
-                'category_id': categoryId
-            },
-            success: function(data) {
-                if (status == 1) {
-                    label.text('Available').addClass('text-success').removeClass('text-danger');
-                } else {
-                    label.text('Unavailable').addClass('text-danger').removeClass('text-success');
-                }
-                if (typeof toastr !== 'undefined') {
-                    toastr.success(data.message);
-                }
-            },
-            error: function() {
-                $toggle.prop('checked', !status);
-                alert('Status update failed. Please try again.');
-            }
-        });
-    });
+  window.deleteCat = function(id){
+    if (!confirm('Delete this category?')) return;
+    $.get("{{ url('Category/delete') }}/" + id, function(){ location.reload(); });
+  };
+})();
 </script>
-@endsection
+@endpush

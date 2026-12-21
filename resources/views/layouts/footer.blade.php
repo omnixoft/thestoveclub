@@ -28,8 +28,6 @@
 <!-- Custom Scripts -->
 <script src="{{ asset('public/assets/js/custom.min.js') }}"></script>
 <script src="{{ asset('public/assets/js/deznav-init.js') }}"></script>
-<script src="{{ asset('public/assets/js/demo.js') }}"></script>
-<script src="{{ asset('public/assets/js/styleSwitcher.js') }}"></script>
 
 @include('layouts.partials.thermal_print')
 @include('layouts.partials.printer_settings')

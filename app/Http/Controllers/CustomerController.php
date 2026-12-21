@@ -17,18 +17,21 @@ class CustomerController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-  public function loginpage($domain)
+  public function loginpage($domain = null)
 {
-    $restaurant = \App\Models\Restaurant::where('domain', $domain)->firstOrFail(); 
-    // firstOrFail khud hi 404 throw kar deta hai agar record na mile
-    
+    $restaurant = $domain
+        ? \App\Models\Restaurant::where('domain', $domain)->firstOrFail()
+        : \App\Models\Restaurant::firstOrFail();
+
     return view('restourent.website.login', compact('restaurant'));
 }
 
-public function registerpage($domain)
+public function registerpage($domain = null)
 {
-    $restaurant = \App\Models\Restaurant::where('domain', $domain)->firstOrFail();
-    
+    $restaurant = $domain
+        ? \App\Models\Restaurant::where('domain', $domain)->firstOrFail()
+        : \App\Models\Restaurant::firstOrFail();
+
     return view('restourent.website.register', compact('restaurant'));
 }
     /**

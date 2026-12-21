@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Customer Login — The Stove Club</title>
+<link rel="stylesheet" href="../../assets/shared/css/base.css">
+<link rel="stylesheet" href="../../assets/shared/css/layout.css">
+<link rel="stylesheet" href="../../assets/shared/css/components.css">
+<link rel="stylesheet" href="../../assets/auth/css/auth.css">
+</head>
+<body data-root="../.." data-page="login">
+
+<div id="app-header"></div>
+
+<main id="top">
+  <section class="auth-section">
+    <div class="wrap">
+      <div class="auth-box">
+        <p class="eyebrow">Welcome Back</p>
+        <h1>Sign In</h1>
+        <p class="auth-sub">Sign in to your Stove Club account for faster checkout.</p>
+
+        <form class="auth-form">
+          <div class="auth-field">
+            <label for="loginEmail">Email Address</label>
+            <input type="email" id="loginEmail" name="email" required autofocus placeholder="you@example.com">
+          </div>
+          <div class="auth-field">
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" name="password" required placeholder="••••••••">
+          </div>
+          <div class="auth-row">
+            <label class="auth-check">
+              <input type="checkbox" name="remember">
+              <span>Remember me</span>
+            </label>
+            <a class="auth-link" href="../contact/index.html">Forgot password?</a>
+          </div>
+          <button type="submit" class="btn-gold">Sign Me In</button>
+        </form>
+
+        <div class="auth-note" id="authNote">UI ready — connect form action to Laravel <code>POST /login</code>.</div>
+
+        <div class="auth-foot">
+          Don&rsquo;t have an account? <a class="auth-link" href="../register/index.html">Sign up</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="app-footer"></div>
+
+<script src="../../components/layout-components.js"></script>
+<script src="../../assets/shared/js/layout.js"></script>
+<script src="../../assets/shared/js/cart.js"></script>
+<script src="../../assets/auth/js/auth.js"></script>
+</body>
+</html>

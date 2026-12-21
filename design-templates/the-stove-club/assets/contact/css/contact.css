@@ -1,0 +1,23 @@
+/* ---------- Contact Page Styles ---------- */
+.contact-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:64px;align-items:start}
+.contact-cards{display:grid;gap:22px}
+.c-card{border:1px solid var(--hairline);padding:26px 28px;background:var(--cream)}
+.c-card h3{font-size:12px;font-weight:900;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold);margin-bottom:10px}
+.c-card p{font-size:16px;color:var(--ink);line-height:1.65}
+.c-card a:hover{color:var(--gold)}
+
+.contact-form-box{border:1px solid var(--hairline);padding:38px 36px;background:var(--white)}
+.contact-form-box h2{font-family:'Playfair Display',Georgia,serif;font-size:30px;color:var(--ink);margin-bottom:8px}
+.contact-form-box .c-sub{font-size:15px;color:#666;margin-bottom:26px}
+.cf-row{margin-bottom:18px}
+.cf-row label{display:block;font-size:11.5px;font-weight:900;letter-spacing:1.8px;text-transform:uppercase;color:var(--ink);margin-bottom:8px}
+.cf-row input,.cf-row textarea,.cf-row select{width:100%;border:1px solid var(--hairline);padding:12px 14px;font-size:15px;color:var(--ink);background:var(--white);outline:none}
+.cf-row input:focus,.cf-row textarea:focus,.cf-row select:focus{border-color:var(--gold)}
+.cf-row textarea{min-height:120px;resize:vertical}
+.cf-thanks{display:none;background:var(--sage);border:1px solid var(--gold);padding:16px 20px;font-family:'Playfair Display',Georgia,serif;font-size:18px;color:var(--green);margin-top:18px}
+.cf-thanks.show{display:block}
+
+@media(max-width:900px){
+  .contact-grid{grid-template-columns:1fr;gap:40px}
+  .contact-form-box{padding:26px 22px}
+}

@@ -9,6 +9,9 @@ class Restaurant extends Model
 {
 
      protected $guarded = [];
+     protected $casts = [
+         'theme_colors' => 'array',
+     ];
     public function owner()
 {
     return $this->belongsTo(User::class, 'owner_id');

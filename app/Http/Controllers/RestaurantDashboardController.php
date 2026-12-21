@@ -177,5 +177,81 @@ public function updateStatus(Request $request)
         ], 500);
     }
 }
+
+public function updateAvailability(Request $request)
+{
+    $user = auth()->user();
+    $restaurant = $user?->restaurant_id
+        ? \App\Models\Restaurant::find($user->restaurant_id)
+        : \App\Models\Restaurant::first();
+
+    if (!$restaurant) {
+        return response()->json(['status' => 'error', 'message' => 'Restaurant not found'], 404);
+    }
+
+    $isClosed = (int) $request->input('is_closed', 0);
+    $restaurant->is_closed = $isClosed;
+    $restaurant->close_reason = $isClosed ? $request->input('close_reason') : null;
+    if (!$isClosed) {
+        $restaurant->closed_from = null;
+        $restaurant->off_until = null;
+    }
+    $restaurant->save();
+
+    return response()->json([
+        'status' => 'success',
+        'is_closed' => $restaurant->is_closed,
+        'message' => $isClosed ? 'Store marked as Closed.' : 'Store is now Open.'
+    ]);
+}
+
+public function themeSettings()
+{
+    $user = auth()->user();
+    $restaurant = $user?->restaurant_id
+        ? \App\Models\Restaurant::find($user->restaurant_id)
+        : \App\Models\Restaurant::first();
+
+    $colors = $restaurant->theme_colors ?? [];
+    return view('restourent.theme.index', compact('restaurant', 'colors'));
+}
+
+public function saveThemeSettings(Request $request)
+{
+    $user = auth()->user();
+    $restaurant = $user?->restaurant_id
+        ? \App\Models\Restaurant::find($user->restaurant_id)
+        : \App\Models\Restaurant::first();
+
+    if (!$restaurant) {
+        return response()->json(['status' => 'error', 'message' => 'Restaurant not found'], 404);
+    }
+
+    if ($request->boolean('reset')) {
+        $restaurant->theme_colors = null;
+        $restaurant->save();
+        \App\Support\WebsiteCache::clearHomepage($restaurant->id);
+        return response()->json(['status' => 'success', 'message' => 'Theme colors reset to default!']);
+    }
+
+    $allowedKeys = [
+        'gold', 'gold_dark', 'ink', 'body', 'cream', 'sage', 'green', 'white', 'dark_bg', 'dark_surface',
+        'admin_cream', 'admin_card', 'admin_ink', 'admin_gold', 'admin_green', 'admin_line',
+    ];
+
+    $colors = [];
+    foreach ($allowedKeys as $k) {
+        $val = trim((string) $request->input($k, ''));
+        if ($val !== '' && preg_match('/^#[0-9a-fA-F]{3,8}$/', $val)) {
+            $colors[$k] = $val;
+        }
+    }
+
+    $restaurant->theme_colors = $colors;
+    $restaurant->save();
+    \App\Support\WebsiteCache::clearHomepage($restaurant->id);
+
+    return response()->json(['status' => 'success', 'message' => 'Theme colors saved!']);
+}
 }
 

@@ -1,0 +1,67 @@
+/* ---------- Shared Dish Cards ---------- */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:40px;margin-top:56px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:60px 60px;margin-top:44px}
+.dish{text-align:center}
+.dish-img{position:relative;overflow:hidden;background:var(--sage)}
+.dish-img img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
+.grid4 .dish-img{aspect-ratio:300/330}
+.grid3 .dish-img{aspect-ratio:4/3}
+.dish:hover .dish-img img{transform:scale(1.06)}
+.badge{position:absolute;top:20px;left:20px;background:var(--gold);color:#fff;font-size:10.5px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;padding:6px 12px;z-index:2}
+.dish h3{font-family:'Playfair Display',Georgia,serif;font-weight:600;font-size:23px;line-height:1.25;color:var(--ink);margin-top:20px}
+.grid3 .dish h3{font-size:27px}
+.dish .desc{font-size:15px;color:#666;margin-top:7px;line-height:1.55}
+.dish .meta{font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--grey);margin-top:10px;font-weight:700}
+.dish .price{font-size:19px;font-weight:900;color:var(--gold);margin-top:10px;letter-spacing:.5px}
+.add-btn{margin-top:14px;border:1px solid var(--gold);color:var(--gold);font-size:12px;font-weight:900;letter-spacing:2px;text-transform:uppercase;padding:0 30px;height:46px;transition:background .25s,color .25s;display:inline-flex;align-items:center;justify-content:center}
+.add-btn:hover,.add-btn.added{background:var(--gold);color:#fff}
+.card-stepper{display:none;margin:14px auto 0;width:max-content}
+.card-stepper.show{display:inline-flex}
+.dish.filtered-out{display:none}
+
+/* ---------- Offer Banner ---------- */
+.offer{max-width:860px;margin:0 auto;border:1px solid var(--ink);padding:26px 30px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.offer .o-title{font-family:'Playfair Display',Georgia,serif;font-size:26px;color:var(--ink);line-height:1.25}
+.offer .o-title em{color:var(--gold)}
+.offer p{font-size:13.5px;color:var(--grey);letter-spacing:.4px}
+
+/* ---------- Marquee ---------- */
+.marquee{background:var(--ink);color:#E9E4D2;overflow:hidden;padding:13px 0}
+.marquee-track{display:flex;gap:0;width:max-content;animation:mq 30s linear infinite;font-size:12px;font-weight:900;letter-spacing:3px;text-transform:uppercase;white-space:nowrap}
+.marquee-track span{padding:0 26px}
+.marquee-track i{color:var(--gold);font-style:normal}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+/* ---------- Newsletter ---------- */
+.newsletter{background:var(--sage);text-align:center}
+.newsletter h2{font-size:15px;font-weight:900;letter-spacing:3px;text-transform:uppercase;color:var(--ink)}
+.newsletter .strap{font-family:'Playfair Display',Georgia,serif;font-size:20px;color:#444;max-width:620px;margin:16px auto 0;line-height:1.6}
+.nl-form{display:flex;justify-content:center;margin-top:34px;flex-wrap:wrap}
+.nl-form input{width:420px;max-width:100%;height:56px;border:none;padding:0 20px;font-size:15.5px;outline:none}
+.nl-form button{background:var(--gold);color:#fff;font-size:13px;font-weight:900;letter-spacing:2px;text-transform:uppercase;width:150px;height:56px}
+.nl-form button:hover{background:var(--gold-dark)}
+.nl-terms{margin-top:16px;font-size:13.5px;color:#666;display:flex;justify-content:center}
+.nl-terms label{display:inline-flex;gap:9px;align-items:flex-start;padding:8px;cursor:pointer;text-align:left}
+.nl-terms input{width:17px;height:17px;min-height:17px;margin-top:2px;accent-color:var(--gold)}
+.nl-thanks{display:none;font-family:'Playfair Display',Georgia,serif;font-size:22px;color:var(--green);margin-top:34px}
+.nl-thanks.show{display:block}
+
+/* ---------- Photo Strip ---------- */
+.strip{display:grid;grid-template-columns:repeat(5,1fr);gap:0}
+.strip img{width:100%;aspect-ratio:1;object-fit:cover}
+
+@media(max-width:1100px){
+  .grid4{grid-template-columns:repeat(2,1fr)}
+  .grid3{grid-template-columns:repeat(2,1fr);gap:50px 40px}
+}
+@media(max-width:820px){
+  .strip{grid-template-columns:repeat(5,1fr)}
+  .nl-form input,.nl-form button{width:100%}
+  .offer{justify-content:center;text-align:center}
+}
+@media(max-width:560px){
+  .grid4,.grid3{grid-template-columns:1fr}
+  .grid4 .dish-img{aspect-ratio:4/3}
+  .strip{grid-template-columns:repeat(2,1fr)}
+  .strip img:last-child{display:none}
+}

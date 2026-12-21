@@ -1,0 +1,10 @@
+/* ---------- Store Status Pages (Closed / Expired) ---------- */
+.status-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dark-bg);color:#E8E3D5}
+.status-card{max-width:520px;width:100%;background:var(--dark-surface);border:1px solid rgba(201,168,106,.35);padding:48px 38px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.status-icon{width:56px;height:56px;margin:0 auto 20px;border:1px solid rgba(201,168,106,.45);display:flex;align-items:center;justify-content:center;color:var(--dark-gold);font-size:24px}
+.status-card .eyebrow{color:var(--dark-gold);margin-bottom:10px}
+.status-card h1{font-family:'Playfair Display',Georgia,serif;font-size:34px;color:#FFFFFF;line-height:1.18;margin-bottom:14px}
+.status-card p{font-size:15.5px;color:#A8A295;line-height:1.65;margin-bottom:18px}
+.status-reason{background:rgba(201,168,106,.08);border:1px solid rgba(201,168,106,.25);padding:14px 18px;font-size:14px;color:#E8E3D5;margin-bottom:28px}
+.status-reason strong{color:var(--dark-gold)}
+.status-actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}

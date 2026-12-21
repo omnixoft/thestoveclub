@@ -73,20 +73,29 @@ public function getAreas($city_id) {
 
     return response()->json($areas);
 }
-public function getDeliveryFee($area_id) {
-    // Current restaurant context zaroori hai agar multiple restaurants hain
+public function getDeliveryFee($area_id, Request $request) {
     $details = \App\Models\RestaurantArea::where('area_id', $area_id)->first();
+    $baseFee = (int) ($details?->delivery_fee ?? 0);
+    $extraFee = 0;
+    $isFar = false;
 
-    if ($details) {
-        return response()->json([
-            'status' => 'success',
-            'delivery_fee' => $details->delivery_fee // Ensure karein column name yahi hai
-        ]);
+    if ($request->filled('branch_id')) {
+        $branch = \App\Models\Branch::find($request->query('branch_id'));
+        $address = $request->query('address');
+        if ($branch && $branch->isAddressOrAreaFar($area_id, $address)) {
+            $isFar = true;
+            $areaExtra = (int) ($details?->extra_delivery_fee ?? 0);
+            $branchExtra = (int) ($branch->extra_delivery_fee ?? 0);
+            $extraFee = $areaExtra > 0 ? $areaExtra : $branchExtra;
+        }
     }
 
     return response()->json([
-        'status' => 'error',
-        'delivery_fee' => 0
-    ], 404);
+        'status' => 'success',
+        'delivery_fee' => $baseFee + $extraFee,
+        'base_fee' => $baseFee,
+        'extra_fee' => $extraFee,
+        'is_far_branch' => $isFar,
+    ]);
 }
 }

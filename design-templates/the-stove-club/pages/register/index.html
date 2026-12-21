@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Customer Register — The Stove Club</title>
+<link rel="stylesheet" href="../../assets/shared/css/base.css">
+<link rel="stylesheet" href="../../assets/shared/css/layout.css">
+<link rel="stylesheet" href="../../assets/shared/css/components.css">
+<link rel="stylesheet" href="../../assets/auth/css/auth.css">
+</head>
+<body data-root="../.." data-page="register">
+
+<div id="app-header"></div>
+
+<main id="top">
+  <section class="auth-section">
+    <div class="wrap">
+      <div class="auth-box">
+        <p class="eyebrow">Join The Stove Club</p>
+        <h1>Create Account</h1>
+        <p class="auth-sub">Save your delivery details and track your late-night orders.</p>
+
+        <form class="auth-form">
+          <div class="auth-field">
+            <label for="regName">Full Name</label>
+            <input type="text" id="regName" name="name" required autofocus placeholder="Your full name">
+          </div>
+          <div class="auth-field">
+            <label for="regEmail">Email Address</label>
+            <input type="email" id="regEmail" name="email" required placeholder="you@example.com">
+          </div>
+          <div class="auth-field">
+            <label for="regPass">Password</label>
+            <input type="password" id="regPass" name="password" required placeholder="Create a password">
+          </div>
+          <div class="auth-field">
+            <label for="regPassConfirm">Confirm Password</label>
+            <input type="password" id="regPassConfirm" name="password_confirmation" required placeholder="Repeat your password">
+          </div>
+          <button type="submit" class="btn-gold">Sign Me Up</button>
+        </form>
+
+        <div class="auth-note" id="authNote">UI ready — connect form action to Laravel <code>POST /register</code>.</div>
+
+        <div class="auth-foot">
+          Already have an account? <a class="auth-link" href="../login/index.html">Sign in</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="app-footer"></div>
+
+<script src="../../components/layout-components.js"></script>
+<script src="../../assets/shared/js/layout.js"></script>
+<script src="../../assets/shared/js/cart.js"></script>
+<script src="../../assets/auth/js/auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+/* ---------- Menu Page (Dark Fine-Dining Editorial) ---------- */
+.menu-band{background:var(--dark-bg);color:#E8E3D5;padding-top:calc(var(--header-h) + 34px);padding-bottom:96px}
+.menu-band .sec-title{color:#FFFFFF}
+.menu-band .sec-sub{color:#A8A295}
+.menu-band .sample-note{max-width:760px;margin:26px auto 0;background:var(--dark-surface);border:1px solid rgba(201,168,106,.25);padding:16px 22px;font-size:14.5px;text-align:center;color:#BEB8A8}
+.menu-band .sample-note strong{color:var(--dark-gold)}
+
+/* Dark inline search bar on Menu page */
+.menu-searchbar{max-width:640px;margin:30px auto 0;background:#171612;border:1px solid rgba(201,168,106,.35);display:flex;align-items:stretch}
+.menu-searchbar .s-icon{display:flex;align-items:center;padding:0 6px 0 18px;color:var(--dark-gold)}
+.menu-searchbar .s-icon svg{width:20px;height:20px}
+.menu-searchbar input{flex:1;background:transparent;border:none;outline:none;font-size:15.5px;padding:0 14px;height:52px;color:#F5F1E6;min-width:0}
+.menu-searchbar input::placeholder{color:#8E887B}
+.menu-searchbar button{background:var(--gold);color:#fff;width:72px;flex:none;display:flex;align-items:center;justify-content:center;height:52px}
+.menu-searchbar button:hover{background:var(--gold-dark)}
+.menu-searchbar button svg{width:20px;height:20px}
+
+.menu-band .search-status{display:none;max-width:760px;margin:24px auto 0;text-align:center;font-family:'Playfair Display',Georgia,serif;font-size:20px;color:#FFFFFF}
+.menu-band .search-status.show{display:block}
+.menu-band .search-status button{color:var(--gold);font-weight:900;text-decoration:underline;font-size:15px;letter-spacing:1px;text-transform:uppercase}
+
+.catbar{position:sticky;top:96px;z-index:150;background:rgba(14,14,11,.96);backdrop-filter:blur(8px);border-top:1px solid rgba(201,168,106,.22);border-bottom:1px solid rgba(201,168,106,.22);margin-top:42px}
+.catbar-inner{max-width:1320px;margin:0 auto;padding:0 24px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.catbar-inner::-webkit-scrollbar{display:none}
+.catbar a{font-size:11.5px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#A8A295;padding:16px 13px;white-space:nowrap;border-bottom:2px solid transparent;display:inline-flex;align-items:center;min-height:48px;transition:color .2s,border-color .2s}
+.catbar a:hover{color:#E8D5A3}
+.catbar a.active{color:var(--dark-gold);border-color:#C9A86A}
+
+/* 3-Column Featured Showcase */
+.menu-featured{display:grid;grid-template-columns:1fr minmax(270px,340px) 1fr;gap:56px;align-items:start;padding-top:64px}
+.menu-featured > .menu-cat:first-of-type{grid-column:1;padding-top:28px}
+.menu-featured > .menu-cat:last-of-type{grid-column:3;padding-top:28px}
+.menu-featured-center{grid-column:2;text-align:center;position:relative;padding-top:0}
+.menu-featured-title{font-family:'Playfair Display',Georgia,serif;font-weight:500;font-size:44px;line-height:1.06;letter-spacing:5px;text-transform:uppercase;color:#FFFFFF;position:relative;z-index:2;margin-bottom:-28px;text-shadow:0 6px 24px rgba(0,0,0,.65)}
+.menu-oval{width:100%;aspect-ratio:3/4.35;border-radius:999px;overflow:hidden;border:1px solid rgba(201,168,106,.32);background:var(--dark-surface);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.menu-oval img{width:100%;height:100%;object-fit:cover;transition:transform .8s ease}
+.menu-oval:hover img{transform:scale(1.04)}
+
+/* Remaining categories in 2-column fine-dining layout */
+.menu-columns{display:grid;grid-template-columns:repeat(2,1fr);gap:68px 80px;margin-top:76px;align-items:start}
+
+.menu-cat{padding:0;scroll-margin-top:170px}
+.menu-cat h2{font-family:'Playfair Display',Georgia,serif;font-weight:500;font-size:15px;letter-spacing:4px;text-transform:uppercase;color:var(--dark-gold);text-align:center;border-top:1px solid var(--dark-gold-line);border-bottom:1px solid var(--dark-gold-line);padding:12px 0;margin-bottom:32px}
+.menu-cat .cat-rule{display:none}
+
+.menu-list{display:flex;flex-direction:column;gap:24px}
+.menu-band .dish{text-align:left;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,.06);transition:border-color .25s}
+.menu-band .dish:last-child{border-bottom:none;padding-bottom:0}
+.menu-band .dish:hover{border-color:rgba(201,168,106,.28)}
+.menu-band .dish-head{display:flex;justify-content:space-between;align-items:baseline;gap:18px}
+.menu-band .dish h3{font-family:'Playfair Display',Georgia,serif;font-weight:500;font-size:15px;letter-spacing:2px;text-transform:uppercase;line-height:1.35;color:#F5F1E6;margin-top:0}
+.menu-band .dish .price{font-family:'Playfair Display',Georgia,serif;font-size:15.5px;font-weight:500;color:#F5F1E6;margin-top:0;white-space:nowrap;letter-spacing:.5px}
+.menu-band .dish-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:6px}
+.menu-band .dish .desc{font-family:'Lato',sans-serif;font-size:13px;color:#9A9589;margin-top:0;line-height:1.5;flex:1}
+.menu-band .dish .meta{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:#7A7568;margin-top:5px;font-weight:700}
+.menu-band .dish-actions{display:flex;align-items:center;gap:8px;flex:none}
+.menu-band .add-btn{margin-top:0;border:1px solid rgba(201,168,106,.45);color:var(--dark-gold);font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;padding:0 12px;height:30px;min-height:30px;white-space:nowrap}
+.menu-band .add-btn:hover,.menu-band .add-btn.added{background:#C9A86A;border-color:#C9A86A;color:var(--dark-bg)}
+.menu-band .card-stepper{margin:0;border-color:rgba(201,168,106,.4);color:#F5F1E6}
+.menu-band .card-stepper button{width:28px;height:28px;min-height:28px;font-size:15px;color:var(--dark-gold)}
+.menu-band .card-stepper span{min-width:22px;font-size:12.5px}
+
+@media(max-width:1100px){
+  .menu-featured{grid-template-columns:1fr;gap:48px}
+  .menu-featured > .menu-cat:first-of-type,.menu-featured > .menu-cat:last-of-type,.menu-featured-center{grid-column:1;padding-top:0}
+  .menu-featured-center{order:-1;max-width:340px;margin:0 auto;width:100%}
+  .menu-columns{gap:56px 44px}
+}
+@media(max-width:820px){
+  .catbar{top:65px}
+  .menu-cat{scroll-margin-top:130px}
+  .menu-columns{grid-template-columns:1fr;gap:52px}
+  .menu-featured-title{font-size:34px;letter-spacing:4px}
+}

@@ -1,0 +1,71 @@
+/* ---------- Checkout Page Styles ---------- */
+.co-wrap{padding:64px 0 96px}
+.co-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:48px;align-items:start}
+
+.co-card{background:var(--white);border:1px solid var(--hairline);padding:32px;margin-bottom:26px}
+.co-card-title{font-family:'Playfair Display',Georgia,serif;font-size:22px;color:var(--ink);padding-bottom:14px;border-bottom:1px solid var(--hairline);margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.co-card-title small{font-family:'Lato',sans-serif;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--grey)}
+
+/* Order Type Tabs (Delivery / Pickup / Dine-in) */
+.order-types{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:26px}
+.ot-btn{border:1px solid var(--hairline);background:var(--cream);padding:14px 12px;text-align:center;transition:all .2s;cursor:pointer}
+.ot-btn strong{display:block;font-size:12.5px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink)}
+.ot-btn span{display:block;font-size:12px;color:var(--grey);margin-top:3px}
+.ot-btn.active{border-color:var(--gold);background:var(--white);box-shadow:inset 0 0 0 1px var(--gold)}
+.ot-btn.active strong{color:var(--gold-dark)}
+
+.co-fields{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.co-field{margin-bottom:18px}
+.co-field.full{grid-column:1 / -1}
+.co-field label{display:block;font-size:11.5px;font-weight:900;letter-spacing:1.8px;text-transform:uppercase;color:var(--ink);margin-bottom:8px}
+.co-field input,.co-field select,.co-field textarea{width:100%;border:1px solid var(--hairline);padding:12px 14px;font-size:15px;color:var(--ink);background:var(--white);outline:none;transition:border-color .2s}
+.co-field input:focus,.co-field select:focus,.co-field textarea:focus{border-color:var(--gold)}
+.co-field textarea{min-height:92px;resize:vertical}
+
+/* Star Rating (Optional Review) */
+.star-row{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.stars{display:inline-flex;gap:6px}
+.star-btn{font-size:24px;color:#CFCAC0;min-height:32px;padding:0 2px;transition:color .15s,transform .15s;line-height:1}
+.star-btn.active,.star-btn:hover{color:var(--gold);transform:scale(1.1)}
+.rating-label{font-size:13px;color:var(--grey);font-style:italic}
+
+/* Payment Cards */
+.pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pay-card{border:1px solid var(--hairline);padding:18px 20px;cursor:pointer;display:flex;align-items:center;gap:14px;background:var(--cream);transition:all .2s;text-align:left}
+.pay-card.active{border-color:var(--gold);background:var(--white);box-shadow:inset 0 0 0 1px var(--gold)}
+.pay-card .p-icon{font-size:22px;line-height:1}
+.pay-card strong{display:block;font-size:14px;color:var(--ink)}
+.pay-card small{display:block;font-size:12.5px;color:var(--grey);margin-top:2px}
+.stripe-box{display:none;margin-top:20px;padding:20px;background:var(--cream);border:1px solid var(--hairline)}
+.stripe-box.show{display:block}
+
+/* Sticky Order Summary */
+.co-summary{position:sticky;top:124px;background:var(--dark-bg);color:#E8E3D5;padding:32px;border:1px solid rgba(201,168,106,.28)}
+.co-sum-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:16px;border-bottom:1px solid rgba(201,168,106,.25);margin-bottom:20px}
+.co-sum-head h3{font-family:'Playfair Display',Georgia,serif;font-size:24px;color:#FFFFFF}
+.co-sum-badge{font-size:11px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:var(--dark-bg);background:var(--dark-gold);padding:4px 10px}
+.co-sum-items{display:flex;flex-direction:column;gap:14px;margin-bottom:22px;max-height:320px;overflow-y:auto}
+.co-sum-item{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.07)}
+.co-sum-item h5{font-family:'Playfair Display',Georgia,serif;font-size:15px;color:#F5F1E6;font-weight:500}
+.co-sum-item small{display:block;font-size:12px;color:#9A9589;margin-top:2px}
+.co-sum-item .co-iprice{font-size:14.5px;font-weight:700;color:var(--dark-gold);white-space:nowrap}
+.co-sum-empty{text-align:center;padding:28px 0;color:#9A9589;font-size:15px}
+
+.co-totals{border-top:1px solid rgba(201,168,106,.25);padding-top:16px}
+.co-trow{display:flex;justify-content:space-between;font-size:14.5px;padding:6px 0;color:#BEB8A8}
+.co-trow.grand{font-family:'Playfair Display',Georgia,serif;font-size:21px;color:#FFFFFF;border-top:1px solid rgba(255,255,255,.12);margin-top:10px;padding-top:14px}
+.co-trow.grand span:last-child{color:var(--dark-gold);font-weight:700}
+
+.co-success{display:none;background:var(--sage);border:1px solid var(--gold);padding:26px;text-align:center;margin-top:20px}
+.co-success.show{display:block}
+.co-success h3{font-family:'Playfair Display',Georgia,serif;font-size:26px;color:var(--green);margin-bottom:8px}
+.co-success p{font-size:15px;color:#333}
+
+@media(max-width:980px){
+  .co-grid{grid-template-columns:1fr}
+  .co-summary{position:static}
+}
+@media(max-width:600px){
+  .co-fields,.pay-grid,.order-types{grid-template-columns:1fr}
+  .co-card,.co-summary{padding:22px 18px}
+}

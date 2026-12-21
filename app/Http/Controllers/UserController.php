@@ -214,9 +214,9 @@ public function update_user(Request $request)
         $restaurant = \App\Models\Restaurant::find($user->restaurant_id);
 
         if ($restaurant) {
-            // 3. Fields update karein
-            $restaurant->opening_time = $request->opening_time;
-            $restaurant->closing_time = $request->closing_time;
+            // 3. Kitchen hours are locked by default to 7:00 PM - 2:00 AM
+            $restaurant->opening_time = '19:00:00';
+            $restaurant->closing_time = '02:00:00';
             $restaurant->closed_from  = $request->closed_from ?: null;
             $restaurant->off_until    = $request->off_until ?: null;
             $restaurant->close_reason = $request->close_reason ?: null;

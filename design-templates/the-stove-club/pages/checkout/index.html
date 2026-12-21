@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Checkout — The Stove Club</title>
+<link rel="stylesheet" href="../../assets/shared/css/base.css">
+<link rel="stylesheet" href="../../assets/shared/css/layout.css">
+<link rel="stylesheet" href="../../assets/shared/css/components.css">
+<link rel="stylesheet" href="../../assets/checkout/css/checkout.css">
+</head>
+<body data-root="../.." data-page="checkout">
+
+<div id="app-header"></div>
+
+<main id="top">
+  <section class="page-banner">
+    <div class="wrap">
+      <p class="eyebrow">Place Your Order</p>
+      <h1>Checkout</h1>
+      <p>Fresh off the stove in Gulshan-e-Iqbal — choose delivery, pickup, or dine-in.</p>
+    </div>
+  </section>
+
+  <section class="co-wrap">
+    <div class="wrap">
+      <form id="checkoutForm">
+        <input type="hidden" name="order_type" id="input_order_type" value="delivery">
+        <input type="hidden" name="payment_method" id="payment_method" value="cod">
+        <input type="hidden" name="stripe_token" id="stripe_token" value="">
+        <input type="hidden" name="rating" id="rating_input" value="">
+        <input type="hidden" name="subtotal" id="input_subtotal" value="0">
+        <input type="hidden" name="delivery_fee" id="input_delivery_fee" value="0">
+        <input type="hidden" name="grand_total" id="input_grand_total" value="0">
+
+        <div class="co-grid">
+          <!-- Left Column: Form -->
+          <div>
+            <!-- Order Type -->
+            <div class="co-card">
+              <div class="co-card-title">Order Type <small>Select one</small></div>
+              <div class="order-types">
+                <button type="button" class="ot-btn active" data-order-type="delivery">
+                  <strong>Delivery</strong>
+                  <span>To your doorstep</span>
+                </button>
+                <button type="button" class="ot-btn" data-order-type="pickup">
+                  <strong>Takeaway</strong>
+                  <span>Pick up from branch</span>
+                </button>
+                <button type="button" class="ot-btn" data-order-type="dine_in">
+                  <strong>Dine-In</strong>
+                  <span>Served at your table</span>
+                </button>
+              </div>
+
+              <div class="co-card-title">Customer Information</div>
+              <div class="co-fields">
+                <div class="co-field">
+                  <label for="deliveryName">Full Name</label>
+                  <input type="text" id="deliveryName" name="delivery_name" required placeholder="Enter your name">
+                </div>
+                <div class="co-field">
+                  <label for="phone">Mobile Number</label>
+                  <input type="tel" id="phone" name="delivery_phone" required placeholder="03XX XXXXXXX">
+                </div>
+
+                <!-- Branch selector for Pickup / Dine-in -->
+                <div class="co-field full" id="branchField" style="display:none">
+                  <label for="branchSelect">Select Branch</label>
+                  <select id="branchSelect" name="branch_id">
+                    <option value="1">Gulshan-e-Iqbal Block 6 (Main Branch)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Delivery-only fields -->
+              <div id="deliveryOnlyFields">
+                <div class="co-fields">
+                  <div class="co-field">
+                    <label for="citySelect">City</label>
+                    <select id="citySelect" name="city_id">
+                      <option value="karachi">Karachi</option>
+                    </select>
+                  </div>
+                  <div class="co-field">
+                    <label for="areaSelect">Delivery Area</label>
+                    <select id="areaSelect" name="area_id">
+                      <option value="gulshan-6">Gulshan-e-Iqbal Block 6 (Rs. 150)</option>
+                      <option value="gulshan-13d">Gulshan-e-Iqbal Block 13-D (Rs. 200)</option>
+                      <option value="gulistan-e-jauhar">Gulistan-e-Jauhar (Rs. 250)</option>
+                      <option value="bahadurabad">Bahadurabad (Rs. 250)</option>
+                      <option value="pechs">PECHS (Rs. 300)</option>
+                      <option value="clifton">Clifton (Rs. 350)</option>
+                      <option value="dha">DHA (Rs. 350)</option>
+                    </select>
+                  </div>
+                  <div class="co-field full">
+                    <label for="fullAddress">Full Address (House No, Street No, Area)</label>
+                    <textarea id="fullAddress" name="fulladdress" placeholder="House / Flat No, Street, Landmark..."></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional Review -->
+            <div class="co-card">
+              <div class="co-card-title">Leave a Review <small>Optional</small></div>
+              <div class="star-row">
+                <div class="stars">
+                  <button type="button" class="star-btn" data-index="1" aria-label="1 star">☆</button>
+                  <button type="button" class="star-btn" data-index="2" aria-label="2 stars">☆</button>
+                  <button type="button" class="star-btn" data-index="3" aria-label="3 stars">☆</button>
+                  <button type="button" class="star-btn" data-index="4" aria-label="4 stars">☆</button>
+                  <button type="button" class="star-btn" data-index="5" aria-label="5 stars">☆</button>
+                </div>
+                <span class="rating-label" id="rating-text">Tap to rate</span>
+              </div>
+              <div class="co-field" style="margin-bottom:0">
+                <textarea name="review_comment" placeholder="How was your experience today?"></textarea>
+              </div>
+            </div>
+
+            <!-- Payment Method -->
+            <div class="co-card">
+              <div class="co-card-title">Payment Method</div>
+              <div class="pay-grid">
+                <button type="button" class="pay-card active" data-pay="cod">
+                  <span class="p-icon">💵</span>
+                  <div>
+                    <strong>Cash On Delivery</strong>
+                    <small>Pay at your doorstep</small>
+                  </div>
+                </button>
+                <button type="button" class="pay-card" data-pay="stripe">
+                  <span class="p-icon">💳</span>
+                  <div>
+                    <strong>Credit / Debit Card</strong>
+                    <small>Pay online securely (Stripe)</small>
+                  </div>
+                </button>
+              </div>
+              <div class="stripe-box" id="stripe-card-container">
+                <p style="font-size:13.5px;color:#555">Stripe Card Element mounts here when connected to your Laravel backend.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Sticky Summary -->
+          <div class="co-summary">
+            <div class="co-sum-head">
+              <h3>Order Summary</h3>
+              <span class="co-sum-badge" id="coCount">0 Items</span>
+            </div>
+            <div class="co-sum-items" id="coItems"></div>
+            <div class="co-totals">
+              <div class="co-trow"><span>Subtotal</span><span id="coSubtotal">Rs. 0</span></div>
+              <div class="co-trow"><span>Delivery Fee</span><span id="displayDeliveryFee">Rs. 0</span></div>
+              <div class="co-trow grand"><span>Grand Total</span><span id="displayGrandTotal">Rs. 0</span></div>
+            </div>
+            <button type="submit" class="btn-gold" id="placeOrderBtn" style="margin-top:24px">Place Order</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="co-success" id="coSuccess">
+        <h3>Order Received!</h3>
+        <p>Thank you for ordering from The Stove Club. Connect this form to <code>POST /order-place</code> in Laravel to process live orders.</p>
+        <a class="btn-outline" href="../../pages/menu/index.html" style="margin-top:18px">Back to Menu</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="app-footer"></div>
+
+<script src="../../components/layout-components.js"></script>
+<script src="../../assets/shared/js/layout.js"></script>
+<script src="../../assets/shared/js/cart.js"></script>
+<script src="../../assets/checkout/js/checkout.js"></script>
+</body>
+</html>

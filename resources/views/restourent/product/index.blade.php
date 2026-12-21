@@ -1,190 +1,87 @@
-@extends('layouts.app')
+@extends('layouts.admin_new')
+
+@section('title', 'Products')
+@section('page-title', 'Products')
+@section('page-subtitle', $Product->count() . ' dishes on the menu')
 
 @section('content')
-<div class="content-body">
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header">
-                        <h4 class="card-title">Products </h4>
-                        <a type="button" class="btn btn-primary mb-2" href="/Product/create">Create</a>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table id="example3" class="display text-center     " style="min-width: 845px">
-                                <thead>
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Product</th>
-                                        <th>Restaurant</th>
-                                        <th>Category</th>
-                                        <!--<th>Sub Category</th>-->
-                                        <th>Type</th>
-                                        <th>Extras</th>
-                                        <th>Price</th>
-                                        <th>Stock/Status</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($Product as $item)
-                                    <tr>
-                                        <td><strong>#{{ $item->id }}</strong></td>
+<div class="page-head">
+  <div>
+    <h2>Menu Products</h2>
+    <p>Add dishes, configure sizes/variants, optional drinks, and add-ons.</p>
+  </div>
+  <div class="sp">
+    <a href="{{ route('Product.create') }}" class="btn btn-gold">+ Add Product</a>
+  </div>
+</div>
 
-                                        <td class="text-start">
-                                            <div class="d-flex align-items-center">
-                                                @if($item->image)
-                                                <img src="{{ asset('public/restaurant_images/product/' . $item->image) }}"
-                                                    width="45" height="45" class="rounded me-2"
-                                                    style="object-fit:cover;">
-                                                @else
-                                                <div class="rounded bg-light me-2"
-                                                    style="width:45px; height:45px; display:flex; align-items:center; justify-content:center;">
-                                                    <i class="fa fa-image text-muted"></i>
-                                                </div>
-                                                @endif
-                                                <span class="fw-bold">{{ $item->name }}</span>
-                                            </div>
-                                        </td>
-
-                                        <td><span class="badge badge-outline-primary">{{ $item->restaurant->name ??
-                                                'N/A' }}</span></td>
-
-                                        <td>{{ $item->category->name ?? 'No Category' }}</td>
-                                        <!--<td>{{ $item->subcategory->name ?? 'No Category' }}</td>-->
-                                        <td>
-                                            @if($item->veg_nonveg == 'veg')
-                                            <span class="text-success"><i class="fa fa-circle me-1"
-                                                    style="font-size: 10px;"></i>Veg</span>
-                                            @else
-                                            <span class="text-danger"><i class="fa fa-circle me-1"
-                                                    style="font-size: 10px;"></i>Non-Veg</span>
-                                            @endif
-                                        </td>
-
-                                        <td>
-                                            <span class="badge badge-xs badge-warning light">
-                                              {{ $item->addons?->count() ?? 0 }} Addons
-                                            </span>
-                                        </td>
-                                        <td class="fw-bold text-dark">Rs. {{ number_format($item->price, 2) }}</td>
-                                        <td>
-                                            <div class="form-check form-switch d-flex justify-content-center">
-                                                <input class="form-check-input toggle-status" type="checkbox"
-                                                    data-id="{{ $item->id }}" {{ $item->is_available ? 'checked' : '' }}
-                                                style="cursor: pointer; transform: scale(1.2);">
-                                                <span class="ms-2 status-label">
-                                                    {{ $item->is_available ? 'Available' : 'Out of Stock' }}
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="d-flex justify-content-center">
-                                                {{-- <a href="{{ route('edit.Product', $item->id) }}"
-                                                    class="btn btn-primary shadow btn-xs sharp me-1">
-                                                    <i class="fa fa-pencil"></i>
-                                                </a> --}}
-                                                <a href="javascript:void(0);" class="btn btn-danger shadow btn-xs sharp m-1"
-                                                    data-url="{{ route('delete.Product', $item->id) }}"
-                                                    data-msg="Delete this product along with its addons?"
-                                                     data-method="GET" 
-                                                    data-method="get" onclick="logoutAndDeleteFunction(this)">
-                                                    <i class="fa fa-trash"></i>
-                                                </a>
-
-                                                <a href="{{ route('edit.Product', $item->id) }}"
-   class="btn btn-danger shadow btn-xs sharp m-1">
-    <i class="fa fa-edit"></i>
-</a>
-
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+<div class="card pad">
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Dish</th><th>Category</th><th>Base Price</th><th>Available</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        @forelse($Product as $prod)
+          @php
+            $prodImg = $prod->image
+                ? asset('restaurant_images/product/'.$prod->image)
+                : asset('website-assets/assets/home/images/karahi.webp');
+          @endphp
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:12px">
+                <img src="{{ $prodImg }}" alt="{{ $prod->name }}" onerror="this.src='{{ asset('website-assets/assets/home/images/karahi.webp') }}'" style="width:44px;height:44px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex-shrink:0">
+                <div>
+                  <strong>{{ $prod->name }}</strong>
+                  @if(!empty($prod->variants) && count($prod->variants) > 0)
+                    <span class="badge b-plain" style="margin-left:6px">{{ count($prod->variants) }} sizes</span>
+                  @endif
+                  <br><small class="muted">{{ \Illuminate\Support\Str::limit($prod->description ?? '', 55) }}</small>
                 </div>
-            </div>
-        </div>
-    </div>
+              </div>
+            </td>
+            <td><span class="badge b-plain">{{ $prod->category->name ?? 'N/A' }}</span></td>
+            <td><strong>Rs. {{ number_format((float)$prod->price) }}</strong></td>
+            <td>
+              <label class="switch">
+                <input type="checkbox" @checked($prod->is_available == 1) onchange="toggleProdStatus({{ $prod->id }}, this.checked)">
+                <span class="tr"></span>
+              </label>
+            </td>
+            <td>
+              <div class="act-row">
+                <a href="{{ route('edit.Product', $prod->id) }}" class="act-btn" title="Edit Product" aria-label="Edit Product">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </a>
+                <button type="button" class="act-btn danger" title="Delete Product" aria-label="Delete Product" onclick="deleteProd({{ $prod->id }})">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        @empty
+          <tr><td colspan="5" class="muted" style="text-align:center;padding:28px">No products found.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
+  </div>
 </div>
 @endsection
 
-@section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="{{ asset('public/assets/mycode.js') }}"></script>
+@push('scripts')
 <script>
-    $(document).ready(function() {
-        // --- Image Preview Logic ---
-        $('#imageInput').change(function() {
-            const file = this.files[0];
-            if (file) {
-                let reader = new FileReader();
-                reader.onload = function(event) {
-                    $('#imagePreview').attr('src', event.target.result).show();
-                }
-                reader.readAsDataURL(file);
-            }
-        });
-
-        // --- Ajax Form Submission ---
-        $(document).on('submit', '.myform', function(e) {
-            e.preventDefault();
-            var formdata = new FormData(this);
-            var url = $(this).attr('action');
-            var method = $(this).attr('method');
-            
-            $(this).find(':submit').attr('disabled', true).html('Processing...');
-            
-            // Note: Make sure your myAjax function handles FormData properly
-            myAjax(url, formdata, method); 
-        });
-    });
-
-
-
-    $('.toggle-status').change(function() {
-    let status = $(this).prop('checked') ? 1 : 0;
-    let productId = $(this).data('id');
-    let label = $(this).siblings('.status-label');
-
-    $.ajax({
-        type: "POST",
-        dataType: "json",
-        url: "{{ route('product.updateStatus') }}",
-        data: {
-            '_token': '{{ csrf_token() }}',
-            'status': status,
-            'product_id': productId
-        },
-        success: function(data) {
-            // Label update karein
-            if(status == 1) {
-                label.text('Available').addClass('text-success').removeClass('text-danger');
-            } else {
-                label.text('Out of Stock').addClass('text-danger').removeClass('text-success');
-            }
-
-            // SweetAlert notification (Optional)
-            const Toast = Swal.mixin({
-                toast: true,
-                position: 'top-end',
-                showConfirmButton: false,
-                timer: 3000
-            });
-            Toast.fire({
-                icon: 'success',
-                title: data.message
-            });
-        },
-        error: function(xhr) {
-            console.error(xhr.responseText);
-            alert('Something went wrong!');
-        }
-    });
-});
+(function(){
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  window.toggleProdStatus = function(id, checked){
+    $.post("{{ route('product.updateStatus') }}", { _token: csrf, product_id: id, status: checked ? 1 : 0 }, function(){
+      toast(checked ? 'Product marked available' : 'Product marked unavailable');
+    }).fail(function(){ toast('Failed to update product', 'err'); });
+  };
+  window.deleteProd = function(id){
+    if (!confirm('Delete this product?')) return;
+    $.get("{{ url('Product/delete') }}/" + id, function(){ location.reload(); });
+  };
+})();
 </script>
-@endsection
+@endpush

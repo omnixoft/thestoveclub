@@ -132,41 +132,40 @@ public function addToCart(Request $request)
     }
    $restaurant = \App\Models\Restaurant::find($res_id);
 
-if ($restaurant) {
-    date_default_timezone_set('Asia/Karachi'); 
-    $currentTime = date('H:i:s');
-    
-    $openTime = $restaurant->opening_time;
-    $closeTime = $restaurant->closing_time;
+   $branch = null;
+   if ($request->filled('branch_id')) {
+       $branch = \App\Models\Branch::where('restaurant_id', $res_id)->find($request->branch_id);
+   } else {
+       $allBranches = \App\Models\Branch::where('restaurant_id', $res_id)->get();
+       // Prefer any currently open branch so customers can always order if at least one branch is open
+       $branch = $allBranches->first(fn ($b) => $b->isCurrentlyOpen()) ?? $allBranches->first();
+   }
 
-    if (!is_null($openTime) && !is_null($closeTime)) {
-        $canDeliver = false;
-
-        // Check if opening is before closing (e.g., 09:00 to 22:00)
-        if ($openTime < $closeTime) {
-            if ($currentTime >= $openTime && $currentTime <= $closeTime) {
-                $canDeliver = true;
-            }
-        } 
-        // Check if it's an overnight slot (e.g., 18:00 to 03:00)
-        else {
-            if ($currentTime >= $openTime || $currentTime <= $closeTime) {
-                $canDeliver = true;
-            }
-        }
-
-        // Agar delivery time ke bahar hai
-        if (!$canDeliver) {
-            $open = date('h:i A', strtotime($openTime));
-            $close = date('h:i A', strtotime($closeTime));
-
-            return response()->json([
-                'status' => 'time_error',
-                'message' => "Delivery is only available between $open and $close."
-            ]);
-        }
-    }
-}
+   if ($branch) {
+       if ($branch->is_closed) {
+           return response()->json([
+               'status' => 'time_error',
+               'message' => $branch->close_reason ?: "{$branch->name} is temporarily closed.",
+           ]);
+       }
+       if (!$branch->isWithinOperatingHours()) {
+           return response()->json([
+               'status' => 'time_error',
+               'message' => "{$branch->name} is currently closed. Ordering hours: {$branch->formattedHours()}.",
+           ]);
+       }
+   } elseif ($restaurant) {
+       date_default_timezone_set('Asia/Karachi');
+       $currentTime = date('H:i:s');
+       $openTime = '19:00:00';
+       $closeTime = '02:00:00';
+       if (!($currentTime >= $openTime || $currentTime <= $closeTime)) {
+           return response()->json([
+               'status' => 'time_error',
+               'message' => "Ordering is only available between 7:00 PM and 2:00 AM.",
+           ]);
+       }
+   }
     $sessionKey = $this->getCartKey($res_id);
     $cart = session()->get($sessionKey, []);
 
@@ -203,6 +202,7 @@ if ($restaurant) {
             "variant" => $request->variant,
             "option" => $request->option,
             "addons" => $request->addons ?? [],
+            "instructions" => $request->instructions ?? null,
             "restaurant_id" => $request->restaurant_id,
             "area_id" => $request->area_id,
         ];
@@ -363,13 +363,20 @@ public function checkout()
     }
 
     $grandTotal = $subtotal + $deliveryFee;
+    $branches = \App\Models\Branch::where('restaurant_id', $restaurant->id)
+        ->get(['id', 'name', 'location', 'area_id', 'opening_time', 'closing_time', 'extra_delivery_fee', 'is_closed', 'close_reason']);
+    $areas = \App\Models\Area::with(['city:id,name', 'restaurantArea'])
+        ->where('restaurant_id', $restaurant->id)
+        ->orderBy('name')
+        ->get();
 
     return view('restourent.website.checkout', compact(
-        'restaurant', 
-      
-        'cart', 
-        'deliveryFee', 
-        'areaName', 
+        'restaurant',
+        'branches',
+        'areas',
+        'cart',
+        'deliveryFee',
+        'areaName',
         'areaId',
         'subtotal',
         'grandTotal'

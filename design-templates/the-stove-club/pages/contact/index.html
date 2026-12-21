@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Contact — The Stove Club</title>
+<link rel="stylesheet" href="../../assets/shared/css/base.css">
+<link rel="stylesheet" href="../../assets/shared/css/layout.css">
+<link rel="stylesheet" href="../../assets/shared/css/components.css">
+<link rel="stylesheet" href="../../assets/contact/css/contact.css">
+</head>
+<body data-root="../.." data-page="contact">
+
+<div id="app-header"></div>
+
+<main id="top">
+  <section class="page-banner">
+    <div class="wrap">
+      <p class="eyebrow">Visit &amp; Reserve</p>
+      <h1>Find Us in Gulshan-e-Iqbal</h1>
+      <p>Walk in for dinner, call ahead for family platters, or message us on WhatsApp.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap reveal">
+      <div class="contact-grid">
+        <div class="contact-cards">
+          <div class="c-card">
+            <h3>Address</h3>
+            <p>Shop No-16, Block 6, Near Ibn-e-Sina Hospital,<br>Gulshan-e-Iqbal, Karachi</p>
+          </div>
+          <div class="c-card">
+            <h3>Phone &amp; WhatsApp</h3>
+            <p><a href="tel:+923118135074">0311 8135074</a><br><a href="https://wa.me/923118135074" target="_blank" rel="noopener">Chat on WhatsApp</a></p>
+          </div>
+          <div class="c-card">
+            <h3>Working Hours</h3>
+            <p>Monday – Sunday<br><strong>7:00 PM – 2:00 AM</strong></p>
+          </div>
+        </div>
+
+        <div class="contact-form-box">
+          <h2>Send a Message or Table Request</h2>
+          <p class="c-sub">Planning a family dinner or large platter order? Drop your details below.</p>
+          <form id="contactForm">
+            <div class="cf-row">
+              <label for="cfName">Your Name</label>
+              <input type="text" id="cfName" required placeholder="e.g. Ali Raza">
+            </div>
+            <div class="cf-row">
+              <label for="cfPhone">Phone / WhatsApp</label>
+              <input type="tel" id="cfPhone" required placeholder="03XX XXXXXXX">
+            </div>
+            <div class="cf-row">
+              <label for="cfTopic">Inquiry Type</label>
+              <select id="cfTopic">
+                <option value="table">Table Reservation</option>
+                <option value="catering">Family / Event Platter Order</option>
+                <option value="feedback">Feedback or General Question</option>
+              </select>
+            </div>
+            <div class="cf-row">
+              <label for="cfMsg">Message</label>
+              <textarea id="cfMsg" required placeholder="Date, time, number of guests, or any special request..."></textarea>
+            </div>
+            <button type="submit" class="btn-gold">Send Message</button>
+          </form>
+          <div class="cf-thanks" id="cfThanks">Thank you — we have received your message and will get back to you shortly.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="app-footer"></div>
+
+<script src="../../components/layout-components.js"></script>
+<script src="../../assets/shared/js/layout.js"></script>
+<script src="../../assets/shared/js/cart.js"></script>
+<script src="../../assets/contact/js/contact.js"></script>
+</body>
+</html>

@@ -1,121 +1,59 @@
-@extends('layouts.app')
+@extends('layouts.admin_new')
+
+@section('title', 'Area Wise Sales')
+@section('page-title', 'Area Wise Sales')
+@section('page-subtitle', 'Sales breakdown by branch & delivery area')
 
 @section('content')
-<style>
-    /* Aapka purana clean CSS style yahan aayega */
-    .area-box { border-radius: 12px; border: 1px solid #edf2f7; transition: 0.3s; }
-    .area-box:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
-</style>
-
-<div class="content-body">
-    <div class="container-fluid">
-        <div class="page-header mb-4">
-            <h4 class="text-dark fw-bold">Area-Wise Performance</h4>
-            <h6 class="text-muted">Analyze sales distribution across different delivery zones</h6>
-        </div>
-
-        <div class="card mb-4 border-0 shadow-sm">
-            <div class="card-body">
-             <form action="{{ route('restaurant.area.report') }}" method="GET" class="row g-3 align-items-end">
-    <div class="col-md-3">
-        <label class="form-label small fw-bold text-muted">BRANCH</label>
-        <select name="branch_id" id="branch_select" class="form-select" required>
-            <option value="">Select Branch</option>
-            @foreach($branches as $b)
-            <option value="{{ $b->id }}" data-areas="{{ $b->area_id }}" {{ request('branch_id') == $b->id ? 'selected' : '' }}>
-                {{ $b->name }}
-            </option>
-            @endforeach
-        </select>
-    </div>
-
-    <div class="col-md-3">
-        <label class="form-label small fw-bold text-muted">AREA</label>
-        <select name="area_id" id="area_select" class="form-select" required>
-            <option value="">Select Area</option>
-            </select>
-    </div>
-
-    <div class="col-md-4">
-        <label class="form-label small fw-bold text-muted">DATE RANGE</label>
-        <input type="date" name="from_date" class="form-control" value="{{ request('from_date', date('Y-m-d')) }}">
-    </div>
-
-    <div class="col-md-2">
-        <button type="submit" class="btn btn-dark w-100">Get Orders</button>
-    </div>
-</form>
-
-<div class="card mt-4 shadow-sm border-0">
-    <div class="card-body p-0">
-        <table class="table mb-0">
-            <thead class="bg-light">
-                <tr>
-                    <th class="ps-4">Order ID</th>
-                    <th>Customer</th>
-                    <th>Amount</th>
-                    <th class="text-end pe-4">Status</th>
-                    <th class="text-end pe-4">Delivered Time</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($orders as $order)
-                <tr>
-                    <td class="ps-4 fw-bold">#{{ $order->unique_order_id }}</td>
-                    <td>{{ $order->delivery_name }}</td>
-                    <td class="fw-bold">RS {{ number_format($order->total_amount, 0) }}</td>
-                    <td class="text-end pe-4"><span class="badge bg-success-light text-success">DELIVERED</span></td>
-                    <td class="text-end pe-4"><span class="badge bg-success-light text-success">{{ $order->order_delivery_time}}</span></td>
-                </tr>
-                @empty
-                <tr><td colspan="4" class="text-center py-4 text-muted">No orders found for this area.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+<div class="page-head">
+  <div><h2>Area Wise Sales</h2><p>Select a branch, area, and date range to view delivered sales.</p></div>
 </div>
-            </div>
-        </div>
 
+<div class="card pad" style="margin-bottom:18px">
+  <form method="GET" action="{{ route('restaurant.area.report') }}" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+    <div class="field" style="margin:0;min-width:180px">
+      <label>Branch</label>
+      <select class="inp" name="branch_id" required>
+        <option value="">Select Branch</option>
+        @foreach($branches as $b)<option value="{{ $b->id }}" @selected(request('branch_id') == $b->id)>{{ $b->name }}</option>@endforeach
+      </select>
     </div>
+    <div class="field" style="margin:0;min-width:180px">
+      <label>Area</label>
+      <select class="inp" name="area_id" required>
+        <option value="">Select Area</option>
+        @foreach($allAreas as $a)<option value="{{ $a->id }}" @selected(request('area_id') == $a->id)>{{ $a->name }}</option>@endforeach
+      </select>
+    </div>
+    <div class="field" style="margin:0"><label>From</label><input class="inp" type="date" name="from_date" value="{{ request('from_date', date('Y-m-d')) }}"></div>
+    <div class="field" style="margin:0"><label>To</label><input class="inp" type="date" name="to_date" value="{{ request('to_date', date('Y-m-d')) }}"></div>
+    <button type="submit" class="btn btn-gold">Run Report</button>
+  </form>
 </div>
-@endsection
 
-@section('scripts')
-<script>
-$(document).ready(function() {
-    var allAreas = @json($allAreas);
-    var selectedArea = "{{ request('area_id') }}";
+<div class="grid g2" style="margin-bottom:20px">
+  <div class="card kpi"><div class="k-top"><span class="k-lbl">Area Sales</span></div><div class="k-val">Rs. {{ number_format((float)$stats['total_sale']) }}</div></div>
+  <div class="card kpi"><div class="k-top"><span class="k-lbl">Delivered Orders</span></div><div class="k-val">{{ $stats['order_count'] }}</div></div>
+</div>
 
-    function loadAreas(branchElement) {
-        let areaIds = $(branchElement).find(':selected').data('areas'); // [1, 2, 5]
-        let areaDrop = $('#area_select');
-        
-        areaDrop.empty().append('<option value="">Select Area</option>');
-        
-        if(areaIds) {
-            // Agar areaIds string hai (JSON), toh parse karein
-            if(typeof areaIds === 'string') areaIds = JSON.parse(areaIds);
-
-            areaIds.forEach(id => {
-                let area = allAreas.find(x => x.id == id);
-                if(area) {
-                    let selected = (id == selectedArea) ? 'selected' : '';
-                    areaDrop.append(`<option value="${id}" ${selected}>${area.name}</option>`);
-                }
-            });
-        }
-    }
-
-    // Trigger on change
-    $('#branch_select').on('change', function() {
-        loadAreas(this);
-    });
-
-    // Trigger on page load if branch is already selected
-    if($('#branch_select').val()) {
-        loadAreas('#branch_select');
-    }
-});
-</script>
+<div class="card pad">
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead><tr><th>Order</th><th>Customer</th><th>Phone</th><th>Total</th><th>Date</th></tr></thead>
+      <tbody>
+        @forelse($orders as $o)
+          <tr>
+            <td><strong>{{ $o->unique_order_id ?? '#'.$o->id }}</strong></td>
+            <td>{{ $o->delivery_name ?? 'Guest' }}</td>
+            <td>{{ $o->delivery_phone ?? '—' }}</td>
+            <td><strong>Rs. {{ number_format((float)$o->total_amount) }}</strong></td>
+            <td class="muted">{{ $o->created_at?->format('d M Y, h:i A') }}</td>
+          </tr>
+        @empty
+          <tr><td colspan="5" class="muted" style="text-align:center;padding:28px">Select a branch and area above to view orders.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
+  </div>
+</div>
 @endsection

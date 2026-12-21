@@ -64,10 +64,19 @@ class RevenueController extends Controller
 
 public function index(Request $request)
 {
-    $query = $this->revenueOrdersQuery($request);
+    $query = $this->revenueOrdersQuery($request)->with(['branch', 'area']);
+    if ($request->filled('area_id')) {
+        $query->where('area_id', $request->area_id);
+    }
+    if ($request->filled('from_date')) {
+        $query->whereDate('created_at', '>=', $request->from_date);
+    }
+    if ($request->filled('to_date')) {
+        $query->whereDate('created_at', '<=', $request->to_date);
+    }
 
     if ($request->ajax()) {
-        return DataTables::of($query)
+        return DataTables::of((clone $query)->latest())
             ->addIndexColumn()
             ->editColumn('id', fn ($row) => $row->unique_order_id ?? ('#' . $row->id))
             ->editColumn('payment_method', function ($row) {
@@ -93,25 +102,58 @@ public function index(Request $request)
             ->make(true);
     }
 
-    $all_orders = (clone $query)->get();
+    $all_orders = (clone $query)->latest()->get();
     $delivered_orders = $all_orders->where('order_status', 'delivered');
     $cancelled_orders = $all_orders->where('order_status', 'cancelled');
     $tz = 'Asia/Karachi';
+    $deliveredCount = $delivered_orders->count();
+    $totalRev = $delivered_orders->sum('total_amount');
 
     $stats = [
-        'total_revenue'   => $delivered_orders->sum('total_amount'),
+        'total_revenue'   => $totalRev,
         'today_sale'      => $delivered_orders->filter(function ($order) use ($tz) {
             $created = Carbon::parse($order->created_at)->timezone($tz);
             return $created->isSameDay(Carbon::now($tz));
         })->sum('total_amount'),
+        'order_count'     => $all_orders->count(),
+        'pending_count'   => $all_orders->where('order_status', 'pending')->count(),
         'cancelled_count' => $cancelled_orders->count(),
         'loss_amount'     => $cancelled_orders->sum('total_amount'),
-        'net_profit'      => $delivered_orders->sum('total_amount') * 0.40,
+        'aov'             => $deliveredCount > 0 ? ($totalRev / $deliveredCount) : 0,
+        'net_profit'      => $totalRev * 0.40,
         'online_revenue'  => $delivered_orders->where('payment_method', 'online')->sum('total_amount'),
         'cod_revenue'     => $delivered_orders->whereIn('payment_method', ['cod', 'Cash'])->sum('total_amount'),
     ];
 
-    return view('restourent.branch.revenue', compact('stats'));
+    $resId = auth()->user()->restaurant_id;
+    $branches = Branch::where('restaurant_id', $resId)->get(['id', 'name']);
+    $allAreas = \App\Models\Area::where('restaurant_id', $resId)->orderBy('name')->get(['id', 'name']);
+    $orders = $all_orders;
+
+    return view('restourent.branch.revenue', compact('stats', 'orders', 'branches', 'allAreas'));
+}
+
+public function getRevenueData(Request $request)
+{
+    $query = $this->revenueOrdersQuery($request)->latest();
+    if ($request->filled('from_date')) {
+        $query->whereDate('created_at', '>=', $request->from_date);
+    }
+    if ($request->filled('to_date')) {
+        $query->whereDate('created_at', '<=', $request->to_date);
+    }
+    $orders = $query->limit(100)->get()->map(function ($row) {
+        return [
+            'id' => $row->id,
+            'unique_order_id' => $row->unique_order_id,
+            'order_type' => ucfirst(str_replace('_', ' ', $row->order_type)),
+            'payment_method' => strtoupper($row->payment_method),
+            'order_status' => ucfirst($row->order_status),
+            'total_amount' => 'Rs. ' . number_format((float) $row->total_amount),
+            'created_at' => $row->created_at ? Carbon::parse($row->created_at)->timezone('Asia/Karachi')->format('d M Y, h:i A') : '-',
+        ];
+    });
+    return response()->json(['data' => $orders]);
 }
 
 // PDF Download Function

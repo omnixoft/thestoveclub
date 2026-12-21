@@ -1,249 +1,97 @@
-@extends('layouts.app')
+@extends('layouts.admin_new')
+
+@section('title', 'Areas')
+@section('page-title', 'Areas')
+@section('page-subtitle', $areas->count() . ' delivery areas')
 
 @section('content')
-<div class="content-body">
-    <div class="container-fluid">
-
-        <div class="card">
-            <div class="card-header">
-                <h4>Areas Management</h4>
-                <button class="btn btn-primary" onclick="openModal()">Create Area</button>
-            </div>
-
-            <div class="card-body">
-                <table class="table text-center" id="example3">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>City</th>
-                            <th>Area</th>
-                            <th>surrent location</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($areas as $area)
-                        <tr>
-                            <td>{{ $area->id }}</td>
-                            <td>{{ $area->city->name ?? '' }}</td>
-                            <td>{{ $area->name }}</td>
-                                <td>{{ $area->latitude }} and {{ $area->longitude }}</td>
-                            <td>
-                                <button class="btn btn-sm btn-primary edit-btn" 
-                                    data-id="{{ $area->id }}" 
-                                    data-city="{{ $area->city_id }}" 
-                                    data-name="{{ $area->name }}" 
-                                    data-lat="{{ $area->latitude }}" 
-                                    data-lng="{{ $area->longitude }}">
-                                    Edit
-                                </button>
-                                <!--<a href="{{ route('delete.Area',$area->id) }}" class="btn btn-sm btn-danger"   data-method="GET" >Delete</a>-->
-                                  <a href="javascript:void(0)" class="btn btn-sm btn-danger "
-                                                   data-url="{{ route('delete.Area',$area->id) }}"
-                                                   data-msg="Are you sure you want to delete this Area?"
-                                                     data-method="GET" 
-                                                   onclick="logoutAndDeleteFunction(this)">
-                                                    <!--<i class="fa fa-trash"></i>-->
-                                                    delete
-                                                </a>
-                            </td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-    </div>
+<div class="page-head">
+  <div><h2>Delivery Areas</h2><p>Manage neighbourhoods and optional coordinates for auto-detection.</p></div>
+  <div class="sp"><button type="button" class="btn btn-gold" onclick="openAreaModal()">+ Add Area</button></div>
 </div>
 
-{{-- MODAL --}}
-<div class="modal fade" id="areaModal">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-
-            <div class="modal-header">
-                <h5 class="modal-title">Area Form</h5>
-                <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-
-            <form class="myform" action="{{ route('store.Area') }}" method="POST">
-                @csrf
-                <div class="modal-body">
-                    <input type="hidden" name="edit_id" id="edit_id">
-
-                    <div class="mb-2">
-                        <label>City</label>
-                        <select name="city_id" id="city_id" class="form-control" required>
-                            <option value="">Select City</option>
-                            @foreach($cities as $city)
-                                <option value="{{ $city->id }}">{{ $city->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="mb-2">
-                        <label>Area Name</label>
-                        <input type="text" name="name" id="area_name" class="form-control" required>
-                    </div>
-
-                    <div class="mb-2">
-                        <label>Search Location (e.g. Qasimabad, Hyderabad)</label>
-                        <input type="text" id="locationSearch" class="form-control" placeholder="Search location...">
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6">
-                            <label>Latitude</label>
-                            <input type="text" name="latitude" id="latitude" class="form-control" readonly>
-                        </div>
-                        <div class="col-md-6">
-                            <label>Longitude</label>
-                            <input type="text" name="longitude" id="longitude" class="form-control" readonly>
-                        </div>
-                    </div>
-
-                    <div class="mt-3">
-                        <label>Select on Map</label>
-                        <div id="map" style="height:400px; border: 1px solid #ccc; border-radius:10px;"></div>
-                    </div>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Save</button>
-                </div>
-            </form>
-
-        </div>
-    </div>
+<div class="card pad">
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead><tr><th>#</th><th>Area Name</th><th>City</th><th>Actions</th></tr></thead>
+      <tbody>
+        @forelse($areas as $a)
+          <tr>
+            <td>{{ $loop->iteration }}</td>
+            <td><strong>{{ $a->name }}</strong></td>
+            <td>{{ $a->city->name ?? 'N/A' }}</td>
+            <td>
+              <div class="act-row">
+                <button type="button" class="act-btn" title="Edit Area" aria-label="Edit Area" onclick='openAreaModal(@json($a))'>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button type="button" class="act-btn danger" title="Delete Area" aria-label="Delete Area" onclick="deleteArea({{ $a->id }})">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        @empty
+          <tr><td colspan="4" class="muted" style="text-align:center;padding:28px">No areas found.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
+  </div>
 </div>
 @endsection
 
-@section('scripts')
+@push('modals')
+<div class="modal" data-modal="areaModal" hidden>
+  <div class="modal-h"><h3 id="areaModalTitle">Add Area</h3><button type="button" class="x" data-close>&times;</button></div>
+  <form id="areaForm">
+    @csrf
+    <input type="hidden" name="edit_id" id="areaEditId">
+    <div class="modal-b">
+      <div class="field">
+        <label for="areaCityId">City</label>
+        <select class="inp" id="areaCityId" name="city_id" required>
+          <option value="">Select City</option>
+          @foreach($cities as $c)<option value="{{ $c->id }}">{{ $c->name }}</option>@endforeach
+        </select>
+      </div>
+      <div class="field"><label for="areaName">Area Name</label><input class="inp" id="areaName" name="name" required placeholder="e.g. Gulshan-e-Iqbal Block 6"></div>
+      <div class="grid g2">
+        <div class="field"><label for="areaLat">Latitude (optional)</label><input class="inp" id="areaLat" name="latitude" placeholder="24.9200"></div>
+        <div class="field"><label for="areaLng">Longitude (optional)</label><input class="inp" id="areaLng" name="longitude" placeholder="67.0900"></div>
+      </div>
+    </div>
+    <div class="modal-f">
+      <button type="button" class="btn btn-line" data-close>Cancel</button>
+      <button type="submit" class="btn btn-gold">Save Area</button>
+    </div>
+  </form>
+</div>
+@endpush
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="{{ asset('public/assets/mycode.js') }}"></script>
+@push('scripts')
 <script>
-    
-      $(document).on('submit', '.myform', function(e) {
-            e.preventDefault();
-            var formdata = new FormData(this);
-            var url = $(this).attr('action');
-            $(this).find(':submit').attr('disabled', true).text('Processing...');
-            myAjax(url, formdata, 'POST'); 
-        });
-
-let map;
-let marker;
-
-// Stop form submission on Enter key in search box
-$(document).on('keydown', '#locationSearch', function(e){
-    if(e.key === "Enter") {
-        e.preventDefault();
-        triggerSearch();
-    }
-});
-
-function initMap() {
-    if (map) {
-        map.remove();
-    }
-
-    // Default view: Hyderabad, Sindh
-    map = L.map('map').setView([25.3960, 68.3578], 13);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap'
-    }).addTo(map);
-
-    // Click on map to pick location
-    map.on('click', function(e) {
-        updateMarker(e.latlng.lat, e.latlng.lng);
-    });
-
-    setTimeout(() => {
-        map.invalidateSize();
-    }, 400);
-}
-
-function updateMarker(lat, lng) {
-    $('#latitude').val(lat);
-    $('#longitude').val(lng);
-
-    if (marker) {
-        marker.setLatLng([lat, lng]);
-    } else {
-        marker = L.marker([lat, lng]).addTo(map);
-    }
-    map.setView([lat, lng], 15);
-}
-
-// Search Logic
-let searchTimeout;
-$('#locationSearch').on('input', function () {
-    clearTimeout(searchTimeout);
-    searchTimeout = setTimeout(triggerSearch, 800);
-});
-
-function triggerSearch() {
-    let query = $('#locationSearch').val().trim();
-    if (query.length < 3) return;
-
-    // We add "Pakistan" to help the search engine narrow it down
-    let url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=pk&limit=1`;
-
-    fetch(url)
-    .then(res => res.json())
-    .then(data => {
-        if (data.length > 0) {
-            let place = data[0];
-            let lat = parseFloat(place.lat);
-            let lon = parseFloat(place.lon);
-            updateMarker(lat, lon);
-            
-            // Optional: Show popup of what was found
-            marker.bindPopup(place.display_name).openPopup();
-        }
-    })
-    .catch(err => console.error("Search Error:", err));
-}
-
-function openModal() {
-    $('.myform')[0].reset();
-    $('#edit_id').val('');
-    if(marker) map.removeLayer(marker);
-    marker = null;
-    $("#areaModal").modal("show");
-}
-
-$('#areaModal').on('shown.bs.modal', function () {
-    initMap();
-});
-
-$(document).on('click', '.edit-btn', function() {
-    let id = $(this).data('id');
-    let city = $(this).data('city');
-    let name = $(this).data('name');
-    let lat = $(this).data('lat');
-    let lng = $(this).data('lng');
-
-    $('#edit_id').val(id);
-    $('#city_id').val(city);
-    $('#area_name').val(name);
-    $('#latitude').val(lat);
-    $('#longitude').val(lng);
-
-    $("#areaModal").modal("show");
-
-    // Give some time for modal to show before updating marker
-    setTimeout(() => {
-        if (lat && lng) {
-            updateMarker(lat, lng);
-        }
-    }, 600);
-});
+(function(){
+  window.openAreaModal = function(a){
+    document.getElementById('areaForm').reset();
+    document.getElementById('areaEditId').value = a ? a.id : '';
+    document.getElementById('areaCityId').value = a ? a.city_id : '';
+    document.getElementById('areaName').value = a ? a.name : '';
+    document.getElementById('areaLat').value = a ? (a.latitude || '') : '';
+    document.getElementById('areaLng').value = a ? (a.longitude || '') : '';
+    document.getElementById('areaModalTitle').textContent = a ? 'Edit Area' : 'Add Area';
+    openAdminModal('areaModal');
+  };
+  document.getElementById('areaForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    $.post("{{ route('store.Area') }}", $(this).serialize(), function(res){
+      if (res.errors) { toast(Object.values(res.errors)[0][0], 'err'); return; }
+      location.reload();
+    }).fail(function(){ toast('Failed to save area', 'err'); });
+  });
+  window.deleteArea = function(id){
+    if (!confirm('Delete this area?')) return;
+    $.get("{{ url('areas/delete') }}/" + id, function(){ location.reload(); });
+  };
+})();
 </script>
-@endsection
+@endpush

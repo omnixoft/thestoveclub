@@ -59,6 +59,10 @@ public function store(LoginRequest $request): RedirectResponse
     $request->session()->regenerate();
 
     // 5. Role based redirection
+    if ($user->hasRole('super-admin')) {
+        return redirect()->route('admin.dashboard');
+    }
+
     if ($user->hasRole('branch')) {
         return redirect()->route('branch.dashboard');
     }

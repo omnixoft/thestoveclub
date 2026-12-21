@@ -229,12 +229,13 @@ public function store(Request $request)
 $delivery_fee = 0;
 $delivery_time = "";
 $restaurant_id = null;
-    if ($request->order_type === 'pickup') {
-        // Pickup logic: Direct branch_id use karein jo frontend se aa rahi hai
-        $branch_id = $request->branch_id; 
+    $branch = null;
+    if ($request->order_type === 'pickup' || $request->order_type === 'dine_in') {
+        $branch_id = $request->branch_id;
         if (!$branch_id) {
-            return response()->json(['error' => 'Please select a pickup branch'], 422);
+            return response()->json(['status' => 'error', 'message' => 'Please select a branch'], 422);
         }
+        $branch = \App\Models\Branch::find($branch_id);
         $delivery_fee = 0;
         $delivery_time = "N/A";
     } else {
@@ -245,19 +246,22 @@ $restaurant_id = null;
             ], 422);
         }
 
-        // Delivery logic: JSON column 'area_id' mein user ka area_id dhunden
-        // Casting to string is important because JSON values are often stored as strings
-        $areaId = (string) $request->area_id;
-        $branch = \App\Models\Branch::whereJsonContains('area_id', $areaId)->first();
+        $branch = $request->filled('branch_id')
+            ? \App\Models\Branch::find($request->branch_id)
+            : null;
 
         if (!$branch) {
-            $branch = \App\Models\Branch::whereJsonContains('area_id', (int) $request->area_id)->first();
+            $areaId = (string) $request->area_id;
+            $branch = \App\Models\Branch::whereJsonContains('area_id', $areaId)->first();
+            if (!$branch) {
+                $branch = \App\Models\Branch::whereJsonContains('area_id', (int) $request->area_id)->first();
+            }
         }
-        
+
         if (!$branch) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Sorry, no branch delivers to your selected area. Please select your area again.'
+                'message' => 'Sorry, no branch delivers to your selected area. Please select a branch or area again.'
             ], 422);
         }
        $branch_id = $branch->id;
@@ -265,9 +269,32 @@ $restaurant_id = null;
     // Delivery Fee aur Time nikalna
     $areaDetails = \App\Models\RestaurantArea::where('area_id', $request->area_id)->first();
     if ($areaDetails) {
-        $delivery_fee = $areaDetails->delivery_fee ?? 0;
-        $delivery_time = $areaDetails->delivery_time ?? '30-45 Mins';
+        $baseFee = (int) ($areaDetails->delivery_fee ?? 0);
+        $isFar = $branch && $branch->isAddressOrAreaFar($request->area_id, $request->fulladdress);
+        $extraFee = 0;
+        if ($isFar) {
+            $areaExtra = (int) ($areaDetails->extra_delivery_fee ?? 0);
+            $branchExtra = (int) ($branch->extra_delivery_fee ?? 0);
+            $extraFee = $areaExtra > 0 ? $areaExtra : $branchExtra;
+        }
+        $delivery_fee = $baseFee + $extraFee;
+        $delivery_time = $areaDetails->duration ?? '30-45 Mins';
     }
+    }
+
+    if ($branch) {
+        if ($branch->is_closed) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $branch->close_reason ?: "{$branch->name} is temporarily closed."
+            ], 422);
+        }
+        if (!$branch->isWithinOperatingHours()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "{$branch->name} is currently closed. Ordering hours: {$branch->formattedHours()}."
+            ], 422);
+        }
     }
 
     $all_items = $request->items;
@@ -326,8 +353,8 @@ if (!$restaurant) {
             'delivery_name'    => $request->delivery_name,
             'delivery_phone'   => $request->delivery_phone,
             'rider_name'   => '',
-            'delivery_address'             => '', // Email ya extra note
-            'full_address' => $request->fulladdress, // Actual address 'ads'/'das'
+            'delivery_address'             => $request->fulladdress ?? $request->delivery_address ?? '',
+            'full_address' => $request->fulladdress,
         ]);
 
         // Order Items Save
@@ -343,6 +370,7 @@ foreach ($all_items as $item) {
         'variant' => $item['variant'],
         'option' => $item['option'],
         'addons' => $item['addons'],
+        'instructions' => $item['instructions'] ?? null,
         'total_price' => $item['qty'] * $item['price'],
         'created_at' => now(),
         'updated_at' => now(),
@@ -431,7 +459,7 @@ session()->forget('cart_' . $restaurant_id);
     'items'       => $all_items, 
       'customer'    => $request->delivery_name,
     'customerphone'    => $request->delivery_phone,
-    'customeraddress'    => $request->delivery_address,
+    'customeraddress'    => $request->fulladdress ?? $request->delivery_address ?? 'N/A',
     'order_type'  => $request->order_type, // AJAX receipt ke logic ke liye ye zaroori hai
     'order_date'  => $order->formattedOrderDate(),
     'redirect'    => url()->previous()
@@ -599,32 +627,31 @@ public function getPrintData($id) {
         // --- DYNAMIC DELIVERY FEE LOGIC ---
         $deliveryFee = 0;
         if ($order->order_type == 'delivery') {
-            // RestaurantArea table se area_id aur restaurant_id match kar ke fee uthao
-            $areaSetting = \App\Models\RestaurantArea::
-                where('area_id', $order->area_id)
-                ->first();
-         
-            // Agar setting mili to wahan se uthao, warna order table wala backup use karo
-            $deliveryFee = $areaSetting?->delivery_fee ?? $order->delivery_charges ?? 0;
+            $areaSetting = \App\Models\RestaurantArea::where('area_id', $order->area_id)->first();
+            $deliveryFee = ($order->delivery_charges !== null && (float)$order->delivery_charges > 0)
+                ? (float) $order->delivery_charges
+                : (float) ($areaSetting?->delivery_fee ?? 0);
         }
 
         return response()->json([
             'success' => true,
             'order_data' => [
-                'restaurant_name' => $restaurant->name ?? 'TEAMURRAN',
+                'restaurant_name' => $restaurant->name ?? 'The Stove Club',
                 'branch_name'     => $branch?->name ?? 'Main Branch',
-                'address'         => $branch?->address ?? '',
+                'address'         => $branch?->location ?? '',
                 'phone'           => $branch?->phone ?? '',
-                'order_id'        => $order->id,
+                'order_id'        => $order->unique_order_id ?? $order->id,
                 'subtotal'        => number_format((float) ($order->subtotal ?? 0), 2, '.', ''),
                 'delivery_fee'    => number_format($deliveryFee, 2, '.', ''),
                 'total_amount'    => number_format((float) ($order->total_amount ?? 0), 2, '.', ''),
-                'area_name'       => $order->area?->name ?? 'N/A', 
+                'area_name'       => $order->area?->name ?? 'N/A',
                 'city_name'       => $order->area?->city?->name ?? '',
-                'delivery_name'   => $order->delivery_name, 
+                'delivery_name'   => $order->delivery_name,
                 'delivery_phone'  => $order->delivery_phone,
                 'delivery_address'=> $order->full_address ?? $order->delivery_address,
-                'items'           => $order->items, 
+                'order_note'      => $order->note,
+                'payment_method'  => strtoupper($order->payment_method ?? 'COD'),
+                'items'           => $order->items,
                 'order_type'      => $order->order_type ?? 'delivery',
                 'order_date'      => $order->formattedOrderDate(),
             ]
@@ -649,32 +676,31 @@ public function getOrderDetails($id) {
         // --- DYNAMIC DELIVERY FEE LOGIC ---
         $deliveryFee = 0;
         if ($order->order_type == 'delivery') {
-            // RestaurantArea table se area_id aur restaurant_id match kar ke fee uthao
-            $areaSetting = \App\Models\RestaurantArea::
-                where('area_id', $order->area_id)
-                ->first();
-         
-            // Agar setting mili to wahan se uthao, warna order table wala backup use karo
-            $deliveryFee = $areaSetting?->delivery_fee ?? $order->delivery_charges ?? 0;
+            $areaSetting = \App\Models\RestaurantArea::where('area_id', $order->area_id)->first();
+            $deliveryFee = ($order->delivery_charges !== null && (float)$order->delivery_charges > 0)
+                ? (float) $order->delivery_charges
+                : (float) ($areaSetting?->delivery_fee ?? 0);
         }
 
         return response()->json([
             'success' => true,
             'order_data' => [
-                'restaurant_name' => $restaurant->name ?? 'TEAMURRAN',
+                'restaurant_name' => $restaurant->name ?? 'The Stove Club',
                 'branch_name'     => $branch?->name ?? 'Main Branch',
-                'address'         => $branch?->address ?? '',
+                'address'         => $branch?->location ?? '',
                 'phone'           => $branch?->phone ?? '',
-                'order_id'        => $order->id,
+                'order_id'        => $order->unique_order_id ?? $order->id,
                 'subtotal'        => number_format((float) ($order->subtotal ?? 0), 2, '.', ''),
                 'delivery_fee'    => number_format($deliveryFee, 2, '.', ''),
                 'total_amount'    => number_format((float) ($order->total_amount ?? 0), 2, '.', ''),
-                'area_name'       => $order->area?->name ?? 'N/A', 
+                'area_name'       => $order->area?->name ?? 'N/A',
                 'city_name'       => $order->area?->city?->name ?? '',
-                'delivery_name'   => $order->delivery_name, 
+                'delivery_name'   => $order->delivery_name,
                 'delivery_phone'  => $order->delivery_phone,
                 'delivery_address'=> $order->full_address ?? $order->delivery_address,
-                'items'           => $order->items, 
+                'order_note'      => $order->note,
+                'payment_method'  => strtoupper($order->payment_method ?? 'COD'),
+                'items'           => $order->items,
                 'order_type'      => $order->order_type ?? 'delivery',
                 'order_date'      => $order->formattedOrderDate(),
             ]

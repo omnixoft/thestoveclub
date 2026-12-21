@@ -57,6 +57,26 @@ class RestaurantController extends Controller
 
 public function domain()
 {
+    return $this->renderStorefrontPage('restourent.website.index');
+}
+
+public function menu()
+{
+    return $this->renderStorefrontPage('restourent.website.menu');
+}
+
+public function about()
+{
+    return $this->renderStorefrontPage('restourent.website.about');
+}
+
+public function contact()
+{
+    return $this->renderStorefrontPage('restourent.website.contact');
+}
+
+private function renderStorefrontPage(string $view)
+{
     $restaurant = \App\Models\Restaurant::with('integration')
         ->first();
 
@@ -67,33 +87,6 @@ public function domain()
     if ($restaurant->status !== 'active') {
         return view('restourent.website.expired');
     }
- // Purana logic:
-// if ($restaurant->is_closed == 1 || ($restaurant->off_until && $today->lte(...)))
-
-// Naya Correct Logic:
-$today = now()->startOfDay(); 
-$isOffUntilActive = false;
-
-if ($restaurant->off_until) {
-    $offDate = \Carbon\Carbon::parse($restaurant->off_until)->startOfDay();
-    $fromDate = $restaurant->closed_from
-        ? \Carbon\Carbon::parse($restaurant->closed_from)->startOfDay()
-        : null;
-
-    // Band tab jab: (from empty OR today >= from) AND today < off_until
-    if ($today->lt($offDate) && (!$fromDate || $today->gte($fromDate))) {
-        $isOffUntilActive = true;
-    }
-}
-
-if ($restaurant->is_closed == 1 || $isOffUntilActive) {
-    $daysLeft = 0;
-    if ($restaurant->off_until) {
-        $offDate = \Carbon\Carbon::parse($restaurant->off_until)->startOfDay();
-        $daysLeft = max(0, $today->diffInDays($offDate, false));
-    }
-    return view('restourent.website.website_closed', compact('restaurant', 'daysLeft'));
-}
 
     $homeData = Cache::remember(
         WebsiteCache::homepageKey($restaurant->id),
@@ -101,7 +94,7 @@ if ($restaurant->is_closed == 1 || $isOffUntilActive) {
         fn () => $this->buildHomepageData($restaurant)
     );
 
-    return view('restourent.website.index', array_merge(
+    return view($view, array_merge(
         ['restaurant' => $restaurant],
         $homeData
     ));
@@ -124,7 +117,11 @@ private function buildHomepageData(Restaurant $restaurant): array
 
     $Banner = RestaurantBanner::where('restaurant_id', $restaurant->id)->get();
     $cities = City::where('restaurant_id', $restaurant->id)->get(['id', 'name', 'restaurant_id']);
-    $branches = \App\Models\Branch::where('restaurant_id', $restaurant->id)->get(['id', 'name', 'Location', 'restaurant_id']);
+    $allAreas = \App\Models\Area::with(['city:id,name', 'restaurantArea'])
+        ->where('restaurant_id', $restaurant->id)
+        ->orderBy('name')
+        ->get();
+    $branches = \App\Models\Branch::where('restaurant_id', $restaurant->id)->get(['id', 'name', 'location', 'area_id', 'restaurant_id', 'opening_time', 'closing_time', 'extra_delivery_fee', 'is_closed', 'close_reason']);
 
     $popularProductIds = OrderItem::query()
         ->join('orders', 'order_items.order_id', '=', 'orders.id')
@@ -166,7 +163,7 @@ private function buildHomepageData(Restaurant $restaurant): array
         ]];
     });
 
-    return compact('Product', 'Category', 'Banner', 'cities', 'branches', 'popularProducts', 'productsByCategory', 'productsCatalog');
+    return compact('Product', 'Category', 'Banner', 'cities', 'allAreas', 'branches', 'popularProducts', 'productsByCategory', 'productsCatalog');
 }
 
 
@@ -252,11 +249,23 @@ private function buildHomepageData(Restaurant $restaurant): array
     $request->validate([
         'stripe_key' => 'nullable',
         'stripe_secret' => 'nullable',
-        'fb_pixel_id' => 'nullable'
+        'fb_pixel_id' => 'nullable',
+        'instagram_social_link' => 'nullable|string|max:255',
+        'facebook_social_link' => 'nullable|string|max:255',
+        'youtube_social_link' => 'nullable|string|max:255',
+        'phone' => 'nullable|string|max:50',
     ]);
 
     try {
         $restaurant = auth()->user()->restaurant;
+
+        $restaurant->instagram_social_link = trim((string) $request->input('instagram_social_link', '')) ?: null;
+        $restaurant->facebook_social_link = trim((string) $request->input('facebook_social_link', '')) ?: null;
+        $restaurant->youtube_social_link = trim((string) $request->input('youtube_social_link', '')) ?: null;
+        if ($request->filled('phone')) {
+            $restaurant->phone = trim((string) $request->input('phone'));
+        }
+        $restaurant->save();
 
         $restaurant->integration()->updateOrCreate(
             ['restaurant_id' => $restaurant->id],

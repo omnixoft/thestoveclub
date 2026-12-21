@@ -121,7 +121,8 @@ public function getProductsData(Request $request) {
 
 public function getProducts(Request $request)
 {
-    $query = Product::where('restaurant_id', auth()->user()->restaurant_id)
+    $query = Product::with('addons:id,product_id,name,price')
+                    ->where('restaurant_id', auth()->user()->restaurant_id)
                     ->availableForSale();
 
     // Filtering Logic
