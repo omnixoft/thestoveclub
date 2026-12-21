@@ -17,7 +17,12 @@ int? asIntOrNull(dynamic value) {
 double asDouble(dynamic value, [double fallback = 0]) {
   if (value == null || value == '') return fallback;
   if (value is num) return value.toDouble();
-  final cleaned = value.toString().replaceAll(',', '').replaceAll('Rs.', '').replaceAll('Rs', '').trim();
+  final cleaned = value
+      .toString()
+      .replaceAll(',', '')
+      .replaceAll('Rs.', '')
+      .replaceAll('Rs', '')
+      .trim();
   return double.tryParse(cleaned) ?? fallback;
 }
 
@@ -81,10 +86,12 @@ class ProductAddon {
   ProductAddon({required this.id, required this.name, required this.price});
 
   factory ProductAddon.fromJson(Map<String, dynamic> json) => ProductAddon(
-        id: asInt(json['id']),
-        name: asString(json['name']),
-        price: asDouble(json['price']),
-      );
+    id: asInt(json['id']),
+    name: asString(json['name']),
+    price: asDouble(json['price']),
+  );
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'price': price};
 }
 
 class Product {
@@ -133,12 +140,27 @@ class Product {
       isAvailable: asBool(map['is_available']),
       variants: normalizeVariants(map['variants']),
       options: asList(map['options']),
-      addons: asList(map['addons'])
-          .whereType<Map>()
-          .map((e) => ProductAddon.fromJson(asMap(e)))
-          .toList(),
+      addons: asList(
+        map['addons'],
+      ).whereType<Map>().map((e) => ProductAddon.fromJson(asMap(e))).toList(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'description': description,
+    'price': price,
+    'image': image,
+    'restaurant_id': restaurantId,
+    'category_id': categoryId,
+    'subcategory_id': subcategoryId,
+    'veg_nonveg': vegNonveg,
+    'is_available': isAvailable,
+    'variants': variants,
+    'options': options,
+    'addons': addons.map((a) => a.toJson()).toList(),
+  };
 }
 
 class Category {
@@ -251,7 +273,9 @@ class Restaurant {
       return true;
     }
 
-    final now = DateTime.now().toUtc().add(const Duration(hours: 5)); // Asia/Karachi approx
+    final now = DateTime.now().toUtc().add(
+      const Duration(hours: 5),
+    ); // Asia/Karachi approx
     final current = _minutesOfDay(now.hour, now.minute);
     final openM = _parseHm(open);
     final closeM = _parseHm(close);
@@ -483,13 +507,24 @@ class HomeData {
     final map = asMap(json);
     return HomeData(
       restaurant: Restaurant.fromJson(asMap(map['restaurant'])),
-      banners: asList(map['banners']).whereType<Map>().map((e) => BannerItem.fromJson(asMap(e))).toList(),
-      categories: asList(map['categories']).whereType<Map>().map((e) => Category.fromJson(asMap(e))).toList(),
-      products: asList(map['products']).whereType<Map>().map((e) => Product.fromJson(asMap(e))).toList(),
-      popularProducts:
-          asList(map['popular_products']).whereType<Map>().map((e) => Product.fromJson(asMap(e))).toList(),
-      cities: asList(map['cities']).whereType<Map>().map((e) => City.fromJson(asMap(e))).toList(),
-      branches: asList(map['branches']).whereType<Map>().map((e) => Branch.fromJson(asMap(e))).toList(),
+      banners: asList(
+        map['banners'],
+      ).whereType<Map>().map((e) => BannerItem.fromJson(asMap(e))).toList(),
+      categories: asList(
+        map['categories'],
+      ).whereType<Map>().map((e) => Category.fromJson(asMap(e))).toList(),
+      products: asList(
+        map['products'],
+      ).whereType<Map>().map((e) => Product.fromJson(asMap(e))).toList(),
+      popularProducts: asList(
+        map['popular_products'],
+      ).whereType<Map>().map((e) => Product.fromJson(asMap(e))).toList(),
+      cities: asList(
+        map['cities'],
+      ).whereType<Map>().map((e) => City.fromJson(asMap(e))).toList(),
+      branches: asList(
+        map['branches'],
+      ).whereType<Map>().map((e) => Branch.fromJson(asMap(e))).toList(),
     );
   }
 }
@@ -528,16 +563,36 @@ class CartItem {
     return '${product.id}_${vName}_${option ?? ''}_${addonIds.join('_')}';
   }
 
+  Map<String, dynamic> toJson() => {
+    'product': product.toJson(),
+    'quantity': quantity,
+    'variant': variant,
+    'option': option,
+    'selected_addons': selectedAddons.map((a) => a.toJson()).toList(),
+  };
+
+  factory CartItem.fromJson(Map<String, dynamic> json) => CartItem(
+    product: Product.fromJson(asMap(json['product'])),
+    quantity: asInt(json['quantity'], 1),
+    variant: json['variant'] is Map ? asMap(json['variant']) : null,
+    option: json['option']?.toString(),
+    selectedAddons: asList(
+      json['selected_addons'],
+    ).whereType<Map>().map((e) => ProductAddon.fromJson(asMap(e))).toList(),
+  );
+
   Map<String, dynamic> toOrderJson() => {
-        'product_id': product.id,
-        'name': product.name,
-        'price': unitPrice,
-        'qty': quantity,
-        'variant': variant == null ? null : jsonEncode(variant),
-        'option': option,
-        'addons': jsonEncode(
-          selectedAddons.map((a) => {'id': a.id, 'name': a.name, 'price': a.price}).toList(),
-        ),
-        if (product.restaurantId != null) 'restaurant_id': product.restaurantId,
-      };
+    'product_id': product.id,
+    'name': product.name,
+    'price': unitPrice,
+    'qty': quantity,
+    'variant': variant == null ? null : jsonEncode(variant),
+    'option': option,
+    'addons': jsonEncode(
+      selectedAddons
+          .map((a) => {'id': a.id, 'name': a.name, 'price': a.price})
+          .toList(),
+    ),
+    if (product.restaurantId != null) 'restaurant_id': product.restaurantId,
+  };
 }

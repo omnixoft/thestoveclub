@@ -6,12 +6,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 use App\Models\Restaurant;
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, HasRoles;
+    use HasApiTokens, HasFactory, Notifiable, HasRoles;
 
     /**
      * The attributes that are mass assignable.
@@ -39,6 +40,8 @@ public function cashier()
     protected $fillable = [
         'name',
         'email',
+        'phone',
+        'status',
         'password',
     ];
 
@@ -65,6 +68,16 @@ public function cashier()
             ];
         }
 
+
+        public function addresses()
+    {
+        return $this->hasMany(CustomerAddress::class);
+    }
+
+        public function deviceTokens()
+    {
+        return $this->hasMany(DeviceToken::class);
+    }
 
         public function branch()
     {

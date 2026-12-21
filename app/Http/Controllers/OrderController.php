@@ -306,6 +306,13 @@ $branch = \App\Models\Branch::find($branch_id);
 if (!$restaurant) {
     return response()->json(['error' => 'Restaurant record missing'], 404);
 }
+
+    // Never trust client-sent prices/totals: recompute from the database.
+    $pricingError = $this->recalculateOrderTotals($request, $restaurant, (float) $delivery_fee);
+    if ($pricingError !== null) {
+        return response()->json(['status' => 'error', 'message' => $pricingError], 422);
+    }
+    $all_items = $request->items;
     // --- STRIPE PAYMENT ---
     $transactionId = null;
     $paymentStatus = 'pending';
@@ -344,11 +351,13 @@ if (!$restaurant) {
             'area_id'          => $request->order_type === 'pickup' ? null : $request->area_id, // <--- YE ADD KAREIN
             'branch_id'        => $branch_id,
             'order_type'       => $request->order_type ?? 'delivery',
-            'order_source'     => 'website',
+            'order_source'     => in_array($request->order_source, ['website','mobile','chatbot','whatsapp','instagram'], true) ? $request->order_source : 'website',
+            'user_id'          => optional($request->user('sanctum'))->id ?? optional(auth()->user())->id,
+            'note'             => $request->note,
             'payment_method'   => $methodForDb,
             'payment_status'   => $statusForDb,
             'subtotal'         => $request->subtotal,
-            'delivery_charges' => ($request->order_type === 'pickup') ? 0 : ($request->delivery_fee ?? 0),
+            'delivery_charges' => ($request->order_type === 'pickup') ? 0 : (float) $request->delivery_fee,
             'total_amount'     => $request->grand_total,
             'delivery_name'    => $request->delivery_name,
             'delivery_phone'   => $request->delivery_phone,
@@ -469,6 +478,107 @@ session()->forget('cart_' . $restaurant_id);
         return response()->json(['error' => 'Order failed', 'message' => $e->getMessage()], 500);
     }
 }
+
+    /**
+     * Recompute item prices, subtotal, delivery fee and grand total from
+     * database values, overwriting whatever the client sent.
+     * Returns an error message, or null on success.
+     */
+    private function recalculateOrderTotals(Request $request, Restaurant $restaurant, float $deliveryFee): ?string
+    {
+        $items = $request->input('items', []);
+        if (!is_array($items) || $items === []) {
+            return 'Your cart is empty.';
+        }
+
+        $subtotal = 0.0;
+        $normalized = [];
+
+        foreach ($items as $item) {
+            if (!is_array($item) || empty($item['product_id'])) {
+                return 'Invalid item in cart.';
+            }
+
+            $qty = (int) ($item['qty'] ?? $item['quantity'] ?? 0);
+            if ($qty < 1 || $qty > 50) {
+                return 'Invalid quantity in cart.';
+            }
+
+            $product = Product::with('addons')
+                ->where('id', $item['product_id'])
+                ->where('restaurant_id', $restaurant->id)
+                ->first();
+
+            if (!$product || !(int) $product->is_available) {
+                return 'One of the items is no longer available.';
+            }
+
+            $unitPrice = (float) $product->price;
+
+            $variant = $item['variant'] ?? null;
+            if (is_string($variant) && $variant !== '' && $variant !== '[]' && $variant !== 'null') {
+                $decoded = json_decode($variant, true);
+                $variant = is_array($decoded) ? $decoded : ['name' => $variant];
+            }
+            if (is_array($variant) && !empty($variant['name'])) {
+                $match = collect(is_array($product->variants) ? $product->variants : [])
+                    ->first(fn ($v) => is_array($v) && ($v['name'] ?? null) === $variant['name']);
+                if (!$match) {
+                    return "Selected variant is not available for {$product->name}.";
+                }
+                $unitPrice = (float) ($match['price'] ?? $product->price);
+                $item['variant'] = json_encode(['name' => $match['name'], 'price' => $unitPrice]);
+            }
+
+            $addons = $item['addons'] ?? [];
+            if (is_string($addons) && $addons !== '' && $addons !== '[]' && $addons !== 'null') {
+                $decoded = json_decode($addons, true);
+                $addons = is_array($decoded) ? $decoded : [];
+            }
+            $normalizedAddons = [];
+            if (is_array($addons)) {
+                foreach ($addons as $addon) {
+                    $addonId = is_array($addon) ? ($addon['id'] ?? null) : $addon;
+                    $dbAddon = $product->addons->firstWhere('id', (int) $addonId);
+                    if (!$dbAddon) {
+                        return "Selected addon is not available for {$product->name}.";
+                    }
+                    $unitPrice += (float) $dbAddon->price;
+                    $normalizedAddons[] = [
+                        'id' => (int) $dbAddon->id,
+                        'name' => $dbAddon->name,
+                        'price' => (float) $dbAddon->price,
+                    ];
+                }
+            }
+            $item['addons'] = json_encode($normalizedAddons);
+
+            $item['product_id'] = (int) $product->id;
+            $item['name'] = $product->name;
+            $item['price'] = round($unitPrice, 2);
+            $item['qty'] = $qty;
+            $item['option'] = $item['option'] ?? null;
+            if (is_array($item['option'])) {
+                $item['option'] = json_encode($item['option']);
+            }
+            $item['instructions'] = $item['instructions'] ?? null;
+
+            $subtotal += $unitPrice * $qty;
+            $normalized[] = $item;
+        }
+
+        $fee = $request->order_type === 'pickup' ? 0.0 : $deliveryFee;
+
+        $request->merge([
+            'items' => $normalized,
+            'subtotal' => round($subtotal, 2),
+            'delivery_fee' => round($fee, 2),
+            'grand_total' => round($subtotal + $fee, 2),
+        ]);
+
+        return null;
+    }
+
 public function storePOSOrder(Request $request) {
     $user = Auth::user();
 

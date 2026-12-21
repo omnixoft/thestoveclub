@@ -249,7 +249,7 @@ class MobileAppController extends Controller
             $request->merge([
                 'payment_method' => $request->input('payment_method', 'cod') === 'stripe' ? 'stripe' : 'cod',
                 'order_type' => $request->input('order_type', 'delivery'),
-                'order_source' => $request->input('order_source', 'mobile'),
+                'order_source' => 'mobile',
             ]);
 
             $response = $orderController->store($request);
@@ -305,7 +305,10 @@ class MobileAppController extends Controller
             return $this->fail('Phone is required', 422);
         }
 
-        $digits = preg_replace('/\D+/', '', $phone);
+        $normalized = $this->normalizePhone($phone);
+        if (strlen($normalized) < 10) {
+            return $this->fail('Enter a valid phone number', 422);
+        }
         $restaurant = $this->activeRestaurant();
 
         $query = Order::query()->latest();
@@ -313,14 +316,10 @@ class MobileAppController extends Controller
             $query->where('restaurant_id', $restaurant->id);
         }
 
-        $query->where(function ($q) use ($phone, $digits) {
-            $q->where('delivery_phone', $phone);
-            if ($digits !== '') {
-                $q->orWhere('delivery_phone', 'like', '%' . $digits . '%');
-            }
-        });
+        // Candidate rows by last digits, then exact normalized comparison.
+        $query->where('delivery_phone', 'like', '%' . substr($normalized, -10) . '%');
 
-        $orders = $query->limit(40)->get([
+        $orders = $query->limit(100)->get([
             'unique_order_id',
             'order_status',
             'payment_status',
@@ -333,6 +332,11 @@ class MobileAppController extends Controller
             'full_address',
             'created_at',
         ]);
+
+        $orders = $orders
+            ->filter(fn ($order) => $this->normalizePhone($order->delivery_phone) === $normalized)
+            ->take(40)
+            ->values();
 
         return $this->ok($orders->map(fn ($order) => [
             'order_id' => $order->unique_order_id,
@@ -349,12 +353,17 @@ class MobileAppController extends Controller
         ])->values());
     }
 
-    public function trackOrder(string $orderId): JsonResponse
+    public function trackOrder(Request $request, string $orderId): JsonResponse
     {
         $order = Order::with(['items', 'branch.restaurant', 'area.city'])
             ->where('unique_order_id', $orderId)
             ->first();
         if (!$order) {
+            return $this->fail('Order not found', 404);
+        }
+
+        if ($request->filled('phone')
+            && $this->normalizePhone($order->delivery_phone) !== $this->normalizePhone($request->query('phone'))) {
             return $this->fail('Order not found', 404);
         }
 
@@ -377,6 +386,8 @@ class MobileAppController extends Controller
             'city_name' => $order->area?->city?->name,
             'restaurant_name' => $restaurant->name ?? 'The Stove Club',
             'branch_name' => $branch?->name ?? 'Main Branch',
+            'rider_name' => $order->rider_name,
+            'rider_location' => $this->riderLocation($order),
             'created_at' => optional($order->created_at)?->timezone('Asia/Karachi')->format('d M Y, h:i A'),
             'items' => $order->items->map(function ($item) {
                 $variantName = '';
@@ -405,6 +416,31 @@ class MobileAppController extends Controller
                 ];
             })->values(),
         ]);
+    }
+
+    private function riderLocation(Order $order): ?array
+    {
+        if ($order->order_status !== 'dispatched' || !$order->rider_id) {
+            return null;
+        }
+        $rider = \App\Models\User::find($order->rider_id);
+        if (!$rider || $rider->last_latitude === null || $rider->last_longitude === null) {
+            return null;
+        }
+        return [
+            'latitude' => (float) $rider->last_latitude,
+            'longitude' => (float) $rider->last_longitude,
+            'updated_at' => optional($rider->location_updated_at)?->toIso8601String(),
+        ];
+    }
+
+    private function normalizePhone(?string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+        if (str_starts_with($digits, '92')) {
+            $digits = '0' . substr($digits, 2);
+        }
+        return $digits;
     }
 
     private function activeRestaurant(): ?Restaurant

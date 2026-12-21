@@ -90,13 +90,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'delivery_phone': _phoneController.text.trim(),
         'fulladdress': _addressController.text.trim(),
         'note': _noteController.text.trim(),
-        'order_type': cart.orderType == OrderType.pickup ? 'pickup' : 'delivery',
-        'order_source': 'website',
+        'order_type': cart.orderType == OrderType.pickup
+            ? 'pickup'
+            : 'delivery',
+        'order_source': 'mobile',
         'area_id': cart.selectedArea?.id,
         'branch_id': cart.selectedBranch?.id,
         'payment_method': _paymentMethod,
         'subtotal': cart.subtotal,
-        'delivery_fee': cart.orderType == OrderType.pickup ? 0 : cart.deliveryFee,
+        'delivery_fee': cart.orderType == OrderType.pickup
+            ? 0
+            : cart.deliveryFee,
         'grand_total': cart.grandTotal,
         'items': cart.toOrderItems(),
       };
@@ -115,7 +119,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         cart.clear();
         Navigator.pushAndRemoveUntil(
           context,
-          MaterialPageRoute(builder: (_) => OrderSuccessScreen(orderId: orderId)),
+          MaterialPageRoute(
+            builder: (_) => OrderSuccessScreen(orderId: orderId),
+          ),
           (route) => route.isFirst,
         );
       } else {
@@ -131,7 +137,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700, behavior: SnackBarBehavior.floating),
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: Colors.red.shade700,
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 
@@ -153,17 +163,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     _sectionTitle('Contact Details'),
                     TextFormField(
                       controller: _nameController,
-                      decoration: const InputDecoration(labelText: 'Full Name *'),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      decoration: const InputDecoration(
+                        labelText: 'Full Name *',
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Phone Number *'),
+                      decoration: const InputDecoration(
+                        labelText: 'Phone Number *',
+                      ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) return 'Required';
-                        if (v.trim().length < 10) return 'Valid phone enter karein';
+                        if (v.trim().length < 10)
+                          return 'Valid phone enter karein';
                         return null;
                       },
                     ),
@@ -172,9 +188,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       controller: _addressController,
                       maxLines: 2,
                       decoration: InputDecoration(
-                        labelText: cart.orderType == OrderType.delivery ? 'Full Address *' : 'Landmark / Note *',
+                        labelText: cart.orderType == OrderType.delivery
+                            ? 'Full Address *'
+                            : 'Landmark / Note *',
                       ),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
                     ),
                   ],
                 ),
@@ -184,12 +203,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _sectionTitle(cart.orderType == OrderType.delivery ? 'Delivery Location' : 'Pickup Branch'),
+                    _sectionTitle(
+                      cart.orderType == OrderType.delivery
+                          ? 'Delivery Location'
+                          : 'Pickup Branch',
+                    ),
                     if (cart.orderType == OrderType.delivery)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.location_on, color: AppTheme.primary),
-                        title: Text(cart.selectedArea?.name ?? 'Select area', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        leading: const Icon(
+                          Icons.location_on,
+                          color: AppTheme.primary,
+                        ),
+                        title: Text(
+                          cart.selectedArea?.name ?? 'Select area',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                         subtitle: Text(
                           cart.selectedCity == null
                               ? 'Tap to choose city & area'
@@ -213,15 +242,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     else
                       DropdownButtonFormField<Branch>(
                         value: cart.selectedBranch,
-                        decoration: const InputDecoration(labelText: 'Select Branch *'),
-                        items: _branches.map((b) => DropdownMenuItem(value: b, child: Text(b.name))).toList(),
+                        decoration: const InputDecoration(
+                          labelText: 'Select Branch *',
+                        ),
+                        items: _branches
+                            .map(
+                              (b) => DropdownMenuItem(
+                                value: b,
+                                child: Text(b.name),
+                              ),
+                            )
+                            .toList(),
                         onChanged: cart.setBranch,
                         validator: (v) => v == null ? 'Select branch' : null,
                       ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _noteController,
-                      decoration: const InputDecoration(labelText: 'Order Note (optional)'),
+                      decoration: const InputDecoration(
+                        labelText: 'Order Note (optional)',
+                      ),
                     ),
                   ],
                 ),
@@ -232,7 +272,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _sectionTitle('Payment'),
-                    _paymentTile('Cash on Delivery', 'cod', Icons.payments_outlined),
+                    _paymentTile(
+                      'Cash on Delivery',
+                      'cod',
+                      Icons.payments_outlined,
+                    ),
                   ],
                 ),
               ),
@@ -243,7 +287,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   children: [
                     _sectionTitle('Order Summary'),
                     _summaryRow('Items (${cart.itemCount})', cart.subtotal),
-                    if (cart.orderType == OrderType.delivery) _summaryRow('Delivery Fee', cart.deliveryFee),
+                    if (cart.orderType == OrderType.delivery)
+                      _summaryRow('Delivery Fee', cart.deliveryFee),
                     const Divider(height: 24),
                     _summaryRow('Total', cart.grandTotal, bold: true),
                   ],
@@ -259,9 +304,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ? const SizedBox(
                           height: 22,
                           width: 22,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4),
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.4,
+                          ),
                         )
-                      : Text('Place Order • ${AppConfig.currency} ${cart.grandTotal.toStringAsFixed(0)}'),
+                      : Text(
+                          'Place Order • ${AppConfig.currency} ${cart.grandTotal.toStringAsFixed(0)}',
+                        ),
                 ),
               ),
               const SizedBox(height: 28),
@@ -273,29 +323,44 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _card({required Widget child}) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
-          ],
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.04),
+          blurRadius: 10,
+          offset: const Offset(0, 3),
         ),
-        child: child,
-      );
+      ],
+    ),
+    child: child,
+  );
 
   Widget _sectionTitle(String title) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-      );
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(
+      title,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+    ),
+  );
 
   Widget _paymentTile(String label, String value, IconData icon) {
     final selected = _paymentMethod == value;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: selected ? AppTheme.primary : AppTheme.textSecondary),
-      title: Text(label, style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+      leading: Icon(
+        icon,
+        color: selected ? AppTheme.primary : AppTheme.textSecondary,
+      ),
+      title: Text(
+        label,
+        style: TextStyle(
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
       trailing: Icon(
         selected ? Icons.radio_button_checked : Icons.radio_button_off,
         color: selected ? AppTheme.primary : AppTheme.textSecondary,
@@ -304,12 +369,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _summaryRow(String label, double amount, {bool bold = false}) => Padding(
+  Widget _summaryRow(String label, double amount, {bool bold = false}) =>
+      Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500, fontSize: bold ? 16 : 14)),
+            Text(
+              label,
+              style: TextStyle(
+                fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+                fontSize: bold ? 16 : 14,
+              ),
+            ),
             Text(
               '${AppConfig.currency} ${amount.toStringAsFixed(0)}',
               style: TextStyle(

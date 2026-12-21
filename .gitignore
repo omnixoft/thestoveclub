@@ -29,3 +29,8 @@ dist/
 build/
 .env
 .env.local
+# Secrets and local tooling - never commit
+.env.*
+!.env.example
+composer.phar
+/bootstrap/cache/*.php
