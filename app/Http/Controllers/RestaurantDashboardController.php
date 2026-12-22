@@ -2,18 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Area;
 use App\Models\Branch;
+use App\Models\Category;
+use App\Models\City;
 use App\Models\Order;
+use App\Models\Product;
+use App\Models\Restaurant;
+use App\Support\WebsiteCache;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class RestaurantDashboardController extends Controller
 {
-    //     // 2. Revenue & Orders
-    //     $baseQuery = \App\Models\Order::where('restaurant_id', $restaurant_id);
-
-    //     // Shopify Style Metric: Average Order Value
-    //     $avg_order_value = $total_orders_count > 0 ? ($total_revenue / $total_orders_count) : 0;
-
     public function dashboard()
     {
 
@@ -30,17 +31,17 @@ class RestaurantDashboardController extends Controller
         $restaurant_id = $user->restaurant_id;
 
         // Restaurant ka data fetch karein (Opening/Closing time aur is_closed ke liye)
-        $restaurant = \App\Models\Restaurant::find($restaurant_id);
+        $restaurant = Restaurant::find($restaurant_id);
         // 1. Basic Counts
-        $total_branches = \App\Models\Branch::where('restaurant_id', $restaurant_id)->count();
-        $total_products = \App\Models\Product::where('restaurant_id', $restaurant_id)->count();
-        $total_categories = \App\Models\Category::where('restaurant_id', $restaurant_id)->count();
-        $total_cities = \App\Models\City::where('restaurant_id', $restaurant_id)->count();
-        $total_areas = \App\Models\Area::where('restaurant_id', $restaurant_id)->count();
+        $total_branches = Branch::where('restaurant_id', $restaurant_id)->count();
+        $total_products = Product::where('restaurant_id', $restaurant_id)->count();
+        $total_categories = Category::where('restaurant_id', $restaurant_id)->count();
+        $total_cities = City::where('restaurant_id', $restaurant_id)->count();
+        $total_areas = Area::where('restaurant_id', $restaurant_id)->count();
 
         // 2. Revenue & Orders (include orders via branches if restaurant_id missing on old rows)
-        $branchIds = \App\Models\Branch::where('restaurant_id', $restaurant_id)->pluck('id');
-        $baseQuery = \App\Models\Order::where(function ($q) use ($restaurant_id, $branchIds) {
+        $branchIds = Branch::where('restaurant_id', $restaurant_id)->pluck('id');
+        $baseQuery = Order::where(function ($q) use ($restaurant_id, $branchIds) {
             $q->where('restaurant_id', $restaurant_id)
                 ->orWhereIn('branch_id', $branchIds);
         });
@@ -62,14 +63,14 @@ class RestaurantDashboardController extends Controller
 
         // 4. Activity & Lists
         $recent_orders = (clone $baseQuery)->latest()->paginate(10);
-        $active_branches = \App\Models\Branch::where('restaurant_id', $restaurant_id)->latest()->limit(5)->get();
+        $active_branches = Branch::where('restaurant_id', $restaurant_id)->latest()->limit(5)->get();
 
         // 5. Chart Data (Last 7 Days)
         $salesData = [];
         $days = [];
         for ($i = 6; $i >= 0; $i--) {
-            $date = \Carbon\Carbon::now()->subDays($i)->format('Y-m-d');
-            $days[] = \Carbon\Carbon::now()->subDays($i)->format('D');
+            $date = Carbon::now()->subDays($i)->format('Y-m-d');
+            $days[] = Carbon::now()->subDays($i)->format('D');
             $salesData[] = (clone $baseQuery)->whereDate('created_at', $date)
                 ->where('order_status', 'delivered')->sum('total_amount');
         }
@@ -109,8 +110,8 @@ class RestaurantDashboardController extends Controller
     {
         $user = auth()->user();
         $restaurant = $user?->restaurant_id
-            ? \App\Models\Restaurant::find($user->restaurant_id)
-            : \App\Models\Restaurant::first();
+            ? Restaurant::find($user->restaurant_id)
+            : Restaurant::first();
 
         if (! $restaurant) {
             return response()->json(['status' => 'error', 'message' => 'Restaurant not found'], 404);
@@ -136,8 +137,8 @@ class RestaurantDashboardController extends Controller
     {
         $user = auth()->user();
         $restaurant = $user?->restaurant_id
-            ? \App\Models\Restaurant::find($user->restaurant_id)
-            : \App\Models\Restaurant::first();
+            ? Restaurant::find($user->restaurant_id)
+            : Restaurant::first();
 
         $colors = $restaurant->theme_colors ?? [];
 
@@ -148,8 +149,8 @@ class RestaurantDashboardController extends Controller
     {
         $user = auth()->user();
         $restaurant = $user?->restaurant_id
-            ? \App\Models\Restaurant::find($user->restaurant_id)
-            : \App\Models\Restaurant::first();
+            ? Restaurant::find($user->restaurant_id)
+            : Restaurant::first();
 
         if (! $restaurant) {
             return response()->json(['status' => 'error', 'message' => 'Restaurant not found'], 404);
@@ -158,7 +159,7 @@ class RestaurantDashboardController extends Controller
         if ($request->boolean('reset')) {
             $restaurant->theme_colors = null;
             $restaurant->save();
-            \App\Support\WebsiteCache::clearHomepage($restaurant->id);
+            WebsiteCache::clearHomepage($restaurant->id);
 
             return response()->json(['status' => 'success', 'message' => 'Theme colors reset to default!']);
         }
@@ -178,7 +179,7 @@ class RestaurantDashboardController extends Controller
 
         $restaurant->theme_colors = $colors;
         $restaurant->save();
-        \App\Support\WebsiteCache::clearHomepage($restaurant->id);
+        WebsiteCache::clearHomepage($restaurant->id);
 
         return response()->json(['status' => 'success', 'message' => 'Theme colors saved!']);
     }

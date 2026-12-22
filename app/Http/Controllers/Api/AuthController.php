@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 
 class AuthController extends Controller
 {
@@ -30,7 +31,7 @@ class AuthController extends Controller
         ]);
 
         // Same default customer role the website registration assigns.
-        if (\Spatie\Permission\Models\Role::where('name', 'user')->exists()) {
+        if (Role::where('name', 'user')->exists()) {
             $user->assignRole('user');
         }
 

@@ -56,6 +56,18 @@ class AccessControlTest extends TestCase
         $this->assertNotSame('cancelled', $order->fresh()->order_status);
     }
 
+    public function test_owner_sees_only_their_own_orders_in_the_advanced_report(): void
+    {
+        $order = $this->order((string) Str::uuid());
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+
+        $this->actingAs($this->userWithRole('Restaurant', $order->restaurant_id));
+        $this->getJson('/orders/advanced', $ajax)->assertOk()->assertJsonPath('totalOrders', 1);
+
+        $this->actingAs($this->userWithRole('Restaurant', (string) Str::uuid()));
+        $this->getJson('/orders/advanced', $ajax)->assertOk()->assertJsonPath('totalOrders', 0);
+    }
+
     public function test_counter_orders_are_totalled_on_the_server_and_stay_in_their_restaurant(): void
     {
         $this->seed(\Database\Seeders\DatabaseSeeder::class);

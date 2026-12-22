@@ -18,6 +18,16 @@ class User extends Authenticatable
      *
      * @var list<string>
      */
+    protected $fillable = [
+        'name',
+        'email',
+        'phone',
+        'status',
+        'password',
+        'restaurant_id',
+        'branch_id',
+    ];
+
     public function restaurant()
     {
         return $this->belongsTo(Restaurant::class);
@@ -37,16 +47,6 @@ class User extends Authenticatable
     {
         return $this->hasOne(Cashier::class, 'user_id');
     }
-
-    protected $fillable = [
-        'name',
-        'email',
-        'phone',
-        'status',
-        'password',
-        'restaurant_id',
-        'branch_id',
-    ];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -74,11 +74,6 @@ class User extends Authenticatable
     public function addresses()
     {
         return $this->hasMany(CustomerAddress::class);
-    }
-
-    public function deviceTokens()
-    {
-        return $this->hasMany(DeviceToken::class);
     }
 
     public function branch()

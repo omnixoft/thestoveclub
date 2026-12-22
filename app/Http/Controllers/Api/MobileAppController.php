@@ -14,9 +14,13 @@ use App\Models\Product;
 use App\Models\Restaurant;
 use App\Models\RestaurantArea;
 use App\Models\RestaurantBanner;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 class MobileAppController extends Controller
 {
@@ -267,7 +271,7 @@ class MobileAppController extends Controller
             $payload = $response->getData(true);
 
             return response()->json(array_merge(['success' => true], $payload));
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => collect($e->errors())->flatten()->first() ?? 'Validation failed',
@@ -286,8 +290,8 @@ class MobileAppController extends Controller
     public function areasCoords(): JsonResponse
     {
         try {
-            if (! \Illuminate\Support\Facades\Schema::hasColumn('areas', 'latitude')
-                || ! \Illuminate\Support\Facades\Schema::hasColumn('areas', 'longitude')) {
+            if (! Schema::hasColumn('areas', 'latitude')
+                || ! Schema::hasColumn('areas', 'longitude')) {
                 return $this->ok([]);
             }
 
@@ -427,7 +431,7 @@ class MobileAppController extends Controller
         if ($order->order_status !== 'dispatched' || ! $order->rider_id) {
             return null;
         }
-        $rider = \App\Models\User::find($order->rider_id);
+        $rider = User::find($order->rider_id);
         if (! $rider || $rider->last_latitude === null || $rider->last_longitude === null) {
             return null;
         }
@@ -490,8 +494,8 @@ class MobileAppController extends Controller
 
         if (! empty($restaurant->off_until)) {
             try {
-                $until = \Carbon\Carbon::parse($restaurant->off_until)->startOfDay();
-                if (\Carbon\Carbon::now('Asia/Karachi')->startOfDay()->lte($until)) {
+                $until = Carbon::parse($restaurant->off_until)->startOfDay();
+                if (Carbon::now('Asia/Karachi')->startOfDay()->lte($until)) {
                     return 'Restaurant is temporarily closed until '.$until->format('d M Y').'.';
                 }
             } catch (\Throwable $e) {

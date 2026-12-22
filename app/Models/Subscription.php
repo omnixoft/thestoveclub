@@ -36,11 +36,11 @@ class Subscription extends Model
         foreach ($expiredSubs as $sub) {
             $sub->update(['status' => 'expired']);
 
-            \App\Models\Restaurant::where('id', $sub->restaurant_id)
+            Restaurant::where('id', $sub->restaurant_id)
                 ->update(['status' => 'suspended']);
 
             if ($sub->restaurant) {
-                \App\Models\User::where('id', $sub->restaurant->owner_id)
+                User::where('id', $sub->restaurant->owner_id)
                     ->update(['status' => 'suspended']);
             }
         }
@@ -56,12 +56,12 @@ class Subscription extends Model
             $sub->update(['status' => 'active']);
 
             // 2. Restaurant Active karein
-            \App\Models\Restaurant::where('id', $sub->restaurant_id)
+            Restaurant::where('id', $sub->restaurant_id)
                 ->update(['status' => 'active']);
 
             // 3. User Active karein
             if ($sub->restaurant) {
-                \App\Models\User::where('id', $sub->restaurant->owner_id)
+                User::where('id', $sub->restaurant->owner_id)
                     ->update(['status' => 'active']);
             }
         }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AbandonedCart;
 use App\Models\OrderItem;
+use App\Models\Review;
 use Illuminate\Support\Facades\DB;
 
 class ReviewController extends Controller
@@ -65,6 +66,6 @@ class ReviewController extends Controller
 
     private function ownReviews()
     {
-        return \App\Models\Review::whereHas('order', fn ($q) => $q->visibleTo(auth()->user()));
+        return Review::whereHas('order', fn ($q) => $q->visibleTo(auth()->user()));
     }
 }

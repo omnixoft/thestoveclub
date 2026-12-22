@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Area;
+use App\Models\Branch;
 use App\Models\RestaurantArea;
+use App\Support\WebsiteCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -21,25 +23,10 @@ class RestaurantAreaController extends Controller
             ->get();
 
         // Dropdown ke liye saare areas (taake user select kar sake)
-        $allAreas = Area::with('city')->orderBy('name', 'asc')->get();
-        $branches = \App\Models\Branch::where('restaurant_id', $authRestaurantId)->get();
+        $allAreas = Area::with('city')->where('restaurant_id', $authRestaurantId)->orderBy('name', 'asc')->get();
+        $branches = Branch::where('restaurant_id', $authRestaurantId)->get();
 
         return view('restourent.restaurant_area.index', compact('restaurantAreas', 'allAreas', 'branches'));
-    }
-
-    public function updateBranchExtraFee(Request $request)
-    {
-        $request->validate([
-            'branch_id' => 'required|exists:branches,id',
-            'extra_delivery_fee' => 'required|numeric|min:0',
-        ]);
-        $authRestaurantId = Auth::user()->restaurant_id;
-        $branch = \App\Models\Branch::where('restaurant_id', $authRestaurantId)->findOrFail($request->branch_id);
-        $branch->extra_delivery_fee = (int) $request->extra_delivery_fee;
-        $branch->save();
-        \App\Support\WebsiteCache::clearHomepage($authRestaurantId);
-
-        return response()->json(['status' => 'success', 'message' => 'Far-branch extra delivery fee updated!']);
     }
 
     public function store(Request $request)
@@ -78,7 +65,7 @@ class RestaurantAreaController extends Controller
         $resArea->duration = $request->input('duration', $request->input('delivery_time'));
 
         $resArea->save();
-        \App\Support\WebsiteCache::clearHomepage($authRestaurantId);
+        WebsiteCache::clearHomepage($authRestaurantId);
 
         return response()->json($msg);
     }

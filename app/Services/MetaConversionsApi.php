@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Order;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -10,24 +9,6 @@ use Illuminate\Support\Facades\Log;
 
 class MetaConversionsApi
 {
-    public function sendPurchase(Order $order, Request $request): bool
-    {
-        return $this->sendEvent(
-            'Purchase',
-            $order->meta_event_id,
-            $this->userData(
-                $request,
-                $request->input('delivery_email'),
-                $request->input('delivery_phone')
-            ),
-            [
-                'currency' => 'PKR',
-                'value' => (float) $order->total_amount,
-            ],
-            $request->headers->get('referer', $request->fullUrl())
-        );
-    }
-
     public function sendPageView(Request $request, string $eventId, string $eventSourceUrl): bool
     {
         return $this->sendEvent(

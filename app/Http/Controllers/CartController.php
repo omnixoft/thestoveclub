@@ -2,6 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AbandonedCart;
+use App\Models\Area;
+use App\Models\Branch;
+use App\Models\Restaurant;
+use App\Models\RestaurantArea;
 use Illuminate\Http\Request;
 
 class CartController extends Controller
@@ -36,25 +41,19 @@ class CartController extends Controller
         return round($unitPrice, 2);
     }
 
-    //     // Final Unique ID (e.g., "15_2_4" matlab product 15 with addon 2 and 4)
-    //     $cartKey = $request->id . $addonSuffix;
-
-    //     // Unique key like: 101_Half_Pepsi_5_8
-    //     $cartKey = $request->id . '_' . $vName . '_' . $oName . $addonSuffix;
-
     public function addToCart(Request $request)
     {
         $res_id = $request->restaurant_id;
         if (! $res_id) {
             return response()->json(['error' => 'Restaurant ID is missing!'], 422);
         }
-        $restaurant = \App\Models\Restaurant::find($res_id);
+        $restaurant = Restaurant::find($res_id);
 
         $branch = null;
         if ($request->filled('branch_id')) {
-            $branch = \App\Models\Branch::where('restaurant_id', $res_id)->find($request->branch_id);
+            $branch = Branch::where('restaurant_id', $res_id)->find($request->branch_id);
         } else {
-            $allBranches = \App\Models\Branch::where('restaurant_id', $res_id)->get();
+            $allBranches = Branch::where('restaurant_id', $res_id)->get();
             // Prefer any currently open branch so customers can always order if at least one branch is open
             $branch = $allBranches->first(fn ($b) => $b->isCurrentlyOpen()) ?? $allBranches->first();
         }
@@ -184,13 +183,10 @@ class CartController extends Controller
 
     }
 
-    //     // 2. Dynamic Key nikaalein (Wahi jo baaki functions use kar rahe hain)
-    //     $sessionKey = $this->getCartKey($restaurant->id);
-
     public function checkout()
     {
         // 1. Restaurant find karein with integration (Stripe keys ke liye)
-        $restaurant = \App\Models\Restaurant::with('integration')
+        $restaurant = Restaurant::with('integration')
             ->firstOrFail();
 
         // 2. Cart data uthayein
@@ -213,7 +209,7 @@ class CartController extends Controller
         $areaName = 'Not Selected';
 
         if ($areaId) {
-            $resArea = \App\Models\RestaurantArea::with('area')
+            $resArea = RestaurantArea::with('area')
                 ->where('restaurant_id', $restaurant->id)
                 ->where('area_id', $areaId)
                 ->first();
@@ -225,9 +221,9 @@ class CartController extends Controller
         }
 
         $grandTotal = $subtotal + $deliveryFee;
-        $branches = \App\Models\Branch::where('restaurant_id', $restaurant->id)
+        $branches = Branch::where('restaurant_id', $restaurant->id)
             ->get(['id', 'name', 'location', 'area_id', 'opening_time', 'closing_time', 'extra_delivery_fee', 'is_closed', 'close_reason']);
-        $areas = \App\Models\Area::with(['city:id,name', 'restaurantArea'])
+        $areas = Area::with(['city:id,name', 'restaurantArea'])
             ->where('restaurant_id', $restaurant->id)
             ->orderBy('name')
             ->get();
@@ -247,11 +243,8 @@ class CartController extends Controller
 
     private function syncAbandonedCart($restaurant_id, $cart)
     {
-        \Log::info('Sync start check:', ['res' => $restaurant_id, 'cart' => $cart]);
         // Agar data missing hai toh yahin se wapas chale jayein
         if (! $restaurant_id || empty($cart)) {
-            \Log::warning('Abandoned Cart: Missing Res ID or Cart Data', ['res_id' => $restaurant_id]);
-
             return;
         }
 
@@ -269,7 +262,7 @@ class CartController extends Controller
             ];
 
             // 2. Manual Update ya Create (updateOrCreate baaz dafa silenty fail hota hai)
-            $record = \App\Models\AbandonedCart::where('restaurant_id', $restaurant_id)
+            $record = AbandonedCart::where('restaurant_id', $restaurant_id)
                 ->where(function ($q) use ($userId, $sessionId) {
                     if ($userId) {
                         $q->where('user_id', $userId);
@@ -280,15 +273,13 @@ class CartController extends Controller
 
             if ($record) {
                 $record->update(['cart_data' => $cart, 'updated_at' => now()]);
-                \Log::info('Abandoned Cart Updated for Res: '.$restaurant_id);
             } else {
-                \App\Models\AbandonedCart::create($data);
-                \Log::info('Abandoned Cart Created for Res: '.$restaurant_id);
+                AbandonedCart::create($data);
             }
 
         } catch (\Exception $e) {
-            // Asli wajah yahan pakri jayegi (Laravel Log mein dekhein)
-            \Log::error('CRITICAL ERROR in Abandoned Cart: '.$e->getMessage());
+            // A failed reminder record must not stop the customer from ordering.
+            report($e);
         }
     }
 

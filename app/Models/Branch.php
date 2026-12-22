@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class Branch extends Model
@@ -81,7 +82,7 @@ class Branch extends Model
     {
         $open = $this->opening_time ?: '19:00:00';
         $close = $this->closing_time ?: '02:00:00';
-        $now = \Carbon\Carbon::now('Asia/Karachi')->format('H:i:s');
+        $now = Carbon::now('Asia/Karachi')->format('H:i:s');
 
         if ($open < $close) {
             return $now >= $open && $now <= $close;

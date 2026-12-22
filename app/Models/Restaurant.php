@@ -28,7 +28,7 @@ class Restaurant extends Model
         return $this->hasOne(Subscription::class)->latestOfMany();
     }
 
-    public function categories(): HasMany
+    public function categories()
     {
         return $this->hasMany(Category::class, 'restaurant_id');
     }

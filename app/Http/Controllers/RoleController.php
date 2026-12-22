@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -11,13 +10,13 @@ use Spatie\Permission\Models\Role;
 class RoleController extends Controller
 {
     public function index()
-    {// $userId = Auth::id();
+    {
         $Role = Role::where('condition_dashboards', 2)->paginate(10);
 
         return view('role.index', compact('Role'));
     }
 
-    public function store(request $request)
+    public function store(Request $request)
     {
 
         $validator = Validator::make($request->all(), [
@@ -29,7 +28,7 @@ class RoleController extends Controller
             return ['errors' => $validator->errors()];
         }
 
-        if ($request->has('edit_id') && $request->edit_id != '' || $request->edit_id != null) {
+        if ($request->filled('edit_id')) {
             $Company = Role::find($request->edit_id);
             $msg = [
                 'success' => 'Role Updated Successfully',

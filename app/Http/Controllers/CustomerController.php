@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Restaurant;
+
 class CustomerController extends Controller
 {
     /**
@@ -10,8 +12,8 @@ class CustomerController extends Controller
     public function loginpage($domain = null)
     {
         $restaurant = $domain
-            ? \App\Models\Restaurant::where('domain', $domain)->firstOrFail()
-            : \App\Models\Restaurant::firstOrFail();
+            ? Restaurant::where('domain', $domain)->firstOrFail()
+            : Restaurant::firstOrFail();
 
         return view('restourent.website.login', compact('restaurant'));
     }
@@ -19,8 +21,8 @@ class CustomerController extends Controller
     public function registerpage($domain = null)
     {
         $restaurant = $domain
-            ? \App\Models\Restaurant::where('domain', $domain)->firstOrFail()
-            : \App\Models\Restaurant::firstOrFail();
+            ? Restaurant::where('domain', $domain)->firstOrFail()
+            : Restaurant::firstOrFail();
 
         return view('restourent.website.register', compact('restaurant'));
     }

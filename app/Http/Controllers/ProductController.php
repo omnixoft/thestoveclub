@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductAddon;
 use App\Models\Restaurant;
 use App\Models\Subcategory;
+use App\Support\ImageUpload;
 use App\Support\WebsiteCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -95,7 +96,7 @@ class ProductController extends Controller
                 @unlink($path.'/'.$product->image);
             }
 
-            $product->image = \App\Support\ImageUpload::save($request->image, 'restaurant_images/product');
+            $product->image = ImageUpload::save($request->image, 'restaurant_images/product');
         }
         $variantsData = [];
         if ($request->has('variant_name')) {
@@ -174,7 +175,7 @@ class ProductController extends Controller
 
         $categories = Category::where('restaurant_id', $authRestaurantId)->get();
 
-        $subcategories = SubCategory::where('category_id', $product->category_id)->get();
+        $subcategories = Subcategory::where('category_id', $product->category_id)->get();
 
         return view('restourent.product.edit', compact(
             'product',

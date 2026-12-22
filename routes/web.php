@@ -19,12 +19,14 @@ use App\Http\Controllers\RestaurantBannerController;
 use App\Http\Controllers\RestaurantController;
 use App\Http\Controllers\RestaurantDashboardController;
 use App\Http\Controllers\RevenueController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\SubcategoryController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Back-office access: customers (role "user") and guests are never allowed in.
@@ -35,15 +37,11 @@ $counter = ['auth', 'role:super-admin|Restaurant|branch|branch-cashier'];
 Route::get('/orders/pos', [PosController::class, 'index'])->middleware($counter)->name('orders.pos.index');
 Route::get('/get-products', [PosController::class, 'getProducts'])->middleware($counter)->name('orders.pos.getProducts');
 
-//     // Ab user abc.com kholega toh seedha ye route chalega
-//     Route::get('/', [RestaurantController::class, 'domain'])->name('restaurant.home');
-
 Route::get('/', [RestaurantController::class, 'domain'])->name('restaurant.home');
 Route::get('/menu', [RestaurantController::class, 'menu'])->name('restaurant.menu');
 Route::get('/about', [RestaurantController::class, 'about'])->name('restaurant.about');
 Route::get('/contact', [RestaurantController::class, 'contact'])->name('restaurant.contact');
 Route::get('/checkout', [CartController::class, 'checkout'])->name('restaurant.checkout');
-Route::post('/order-place', [CartController::class, 'placeOrder'])->name('restaurant.order.place');
 
 // Customer Login & Register Routes (Fixed method names and spelling)
 Route::get('/Customer/login', [CustomerController::class, 'loginpage'])->name('restaurant.customer.login');
@@ -56,9 +54,7 @@ Route::middleware($counter)->group(function () {
     Route::get('/orders/{id}/print-data', [OrderController::class, 'getPrintData'])->name('orders.print-data');
     Route::get('/orders/{id}/details', [OrderController::class, 'getOrderDetails']);
     Route::post('/orders/update-status/{id}', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
-    Route::post('/orders/bulk-update-status', [OrderController::class, 'bulkUpdateStatus'])->name('orders.bulkUpdateStatus');
     Route::post('/assign-rider', [OrderController::class, 'assignRider']);
-    Route::get('/admin/get-order-count', [BranchdashboardsController::class, 'getOrderCount'])->name('admin.order.count');
     Route::get('/api/restaurant/check-new-orders', [RestaurantController::class, 'checkNewOrders'])->name('restaurant.check-new-orders');
 });
 
@@ -84,7 +80,6 @@ Route::middleware($managers)->group(function () {
     Route::post('/Subcategory/store', [SubcategoryController::class, 'store'])->name('store.Subcategory');
 });
 Route::post('/orders/store', [OrderController::class, 'store'])->name('order.place');
-Route::get('/get-subcategories/{category_id}', [SubcategoryController::class, 'getSubcategories']);
 
 Route::middleware(['auth', 'condition.dashboard'])->group(function () {
 
@@ -108,8 +103,6 @@ Route::middleware(['auth', 'condition.dashboard'])->group(function () {
     Route::get('Banners/', [RestaurantBannerController::class, 'index'])->name('Banners.home');
     Route::post('Banners/store', [RestaurantBannerController::class, 'store'])->name('store.Banners');
     Route::get('Banners/delete/{id}', [RestaurantBannerController::class, 'delete'])->name('delete.Banners');
-    // riders
-
     // restaurent website banners end
 
     // website plan for create restaurant pages start
@@ -139,7 +132,7 @@ Route::group(['prefix' => 'cart'], function () {
     Route::post('/clear', [CartController::class, 'clearCart'])->name('cart.clear');
 
 });
-Route::post('/set-order-type', [App\Http\Controllers\CartController::class, 'setOrderType']);
+Route::post('/set-order-type', [CartController::class, 'setOrderType']);
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -160,7 +153,6 @@ Route::middleware($managers)->group(function () {
     Route::get('/delivery-areas', [RestaurantAreaController::class, 'index'])->name('index.RestaurantArea');
     Route::post('/delivery-areas/store', [RestaurantAreaController::class, 'store'])->name('store.RestaurantArea');
     Route::get('/delivery-areas/delete/{id}', [RestaurantAreaController::class, 'delete'])->name('delete.RestaurantArea');
-    Route::post('/delivery-areas/branch-extra-fee', [RestaurantAreaController::class, 'updateBranchExtraFee'])->name('branch.extraFee');
 
     Route::get('/branches', [BranchController::class, 'index'])->name('index.Branch');
     Route::middleware('role:super-admin|Restaurant')->group(function () {
@@ -171,9 +163,8 @@ Route::middleware($managers)->group(function () {
     Route::post('/restaurant/availability', [RestaurantDashboardController::class, 'updateAvailability'])->name('restaurant.availability');
     Route::get('/theme-settings', [RestaurantDashboardController::class, 'themeSettings'])->name('theme.settings');
     Route::post('/theme-settings', [RestaurantDashboardController::class, 'saveThemeSettings'])->name('theme.settings.save');
-    Route::post('/printer-setup-complete', [App\Http\Controllers\BranchController::class, 'updatePrinterStatus']);
-    Route::get('/printer-settings', [App\Http\Controllers\BranchController::class, 'getPrinterSettings']);
-    Route::post('/printer-settings', [App\Http\Controllers\BranchController::class, 'savePrinterSettings']);
+    Route::get('/printer-settings', [BranchController::class, 'getPrinterSettings']);
+    Route::post('/printer-settings', [BranchController::class, 'savePrinterSettings']);
     Route::post('/product/update-status', [ProductController::class, 'updateStatus'])->name('product.updateStatus');
     Route::get('/branches/{id}', [BranchController::class, 'show'])->name('branches.show');
     Route::get('/restaurant/show/analytics/{id}', [BranchController::class, 'showRestaurant'])->name('restaurant.show.analytics');
@@ -181,9 +172,6 @@ Route::middleware($managers)->group(function () {
 
 Route::get('/get-areas/{city_id}', [CityController::class, 'getAreas']);
 Route::get('/get-delivery-fee/{area_id}', [CityController::class, 'getDeliveryFee'])->name('get.delivery.fee');
-Route::get('get-areas-by-city/{city_id}', function ($city_id) {
-    return \App\Models\Area::where('city_id', $city_id)->get();
-});
 
 Route::get('/dashboard', function () {
     $user = auth()->user();
@@ -202,8 +190,7 @@ Route::get('/dashboard', function () {
 
     abort(403);
 })->middleware('auth')->name('dashboard');
-// Only users with role 'branch' can enter
-// Branch ke liye
+
 // Admin
 Route::get('/admin', function () {
     if (auth()->check() && auth()->user()->hasRole('super-admin')) {
@@ -213,7 +200,7 @@ Route::get('/admin', function () {
     return redirect()->route('admin.login');
 })->name('admin.entry');
 
-Route::get('/admin/login', function (\Illuminate\Http\Request $request) {
+Route::get('/admin/login', function (Request $request) {
     if (auth()->check()) {
         if (auth()->user()->hasRole('super-admin')) {
             return redirect()->route('admin.dashboard');
@@ -247,7 +234,6 @@ Route::middleware($managers)->group(function () {
     Route::get('tables/delete/{id}', [TableController::class, 'delete'])->name('table.delete');
 
     Route::get('/revenue', [RevenueController::class, 'index'])->name('revenue.index');
-    Route::get('/revenue/data', [RevenueController::class, 'getRevenueData'])->name('revenue.data');
     Route::get('/revenue/pdf', [RevenueController::class, 'downloadPDF'])->name('revenue.pdf');
     Route::redirect('/orders/report', '/revenue')->name('revenue.report');
     Route::get('/orders/Area', [RevenueController::class, 'branchAreaReporting'])->name('restaurant.area.report');
@@ -260,16 +246,14 @@ Route::middleware($managers)->group(function () {
         Route::get('/delete/{id}', [StaffController::class, 'delete'])->name('delete.Staff');
     });
 
-    Route::get('/reviews', [App\Http\Controllers\ReviewController::class, 'index'])->name('reviews.index');
-    Route::post('/reviews/toggle/{id}', [App\Http\Controllers\ReviewController::class, 'toggleVisibility'])->name('reviews.toggle');
-    Route::get('/reviews/delete/{id}', [App\Http\Controllers\ReviewController::class, 'destroy'])->name('reviews.delete');
-    Route::get('/top-selling-products', [App\Http\Controllers\ReviewController::class, 'topProducts'])->name('admin.top_products');
-    Route::get('/abandoned_carts', [App\Http\Controllers\ReviewController::class, 'showAbandonedCarts'])->name('admin.abandoned_carts');
+    Route::get('/reviews', [ReviewController::class, 'index'])->name('reviews.index');
+    Route::post('/reviews/toggle/{id}', [ReviewController::class, 'toggleVisibility'])->name('reviews.toggle');
+    Route::get('/reviews/delete/{id}', [ReviewController::class, 'destroy'])->name('reviews.delete');
+    Route::get('/top-selling-products', [ReviewController::class, 'topProducts'])->name('admin.top_products');
+    Route::get('/abandoned_carts', [ReviewController::class, 'showAbandonedCarts'])->name('admin.abandoned_carts');
 });
 
 Route::get('/get-all-areas-coords', [AreaController::class, 'getAllAreasCoords'])->name('get.all.areas.coords');
-// Data fetch karne ke liye (AJAX)
-// Route::get('/orders/get-data/{type}', [RevenueController::class, 'getOrderData'])->name('orders.get_data');
 
 Route::post('/meta/page-view', [MetaConversionsController::class, 'pageView'])
     ->name('meta.pageview');

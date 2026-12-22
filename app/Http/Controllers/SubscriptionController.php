@@ -21,7 +21,7 @@ class SubscriptionController extends Controller
         return view('subscriptions.index', compact('Subscriptions', 'Restaurants', 'Plans'));
     }
 
-    public function store(request $request)
+    public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'restaurant_id' => 'required',
@@ -35,7 +35,7 @@ class SubscriptionController extends Controller
             return response()->json(['errors' => $validator->errors()]);
         }
 
-        if ($request->has('edit_id') && $request->edit_id != '') {
+        if ($request->filled('edit_id')) {
             $sub = Subscription::find($request->edit_id);
             $msg = ['success' => 'Subscription Updated Successfully', 'reload' => true];
         } else {
@@ -56,11 +56,11 @@ class SubscriptionController extends Controller
         if ($sub->status == 'active' || $sub->status == 'trial') {
 
             // 1. Restaurant ko active karein
-            $restaurant = \App\Models\Restaurant::find($request->restaurant_id);
+            $restaurant = Restaurant::find($request->restaurant_id);
             if ($restaurant) {
                 $restaurant->update(['status' => 'active']);
                 // 2. User (Owner) ko active karein
-                \App\Models\User::where('id', $restaurant->owner_id)
+                User::where('id', $restaurant->owner_id)
                     ->update(['status' => 'active']);
             }
         }
@@ -82,8 +82,4 @@ class SubscriptionController extends Controller
 
         return response()->json(['error' => 'Subscription Not Found']);
     }
-
-    //         // 2. Restaurant status 'suspended' karein
-    //         Restaurant::where('id', $sub->restaurant_id)->update(['status' => 'suspended']);
-
 }

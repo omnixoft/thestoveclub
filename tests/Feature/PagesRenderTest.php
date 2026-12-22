@@ -26,11 +26,11 @@ class PagesRenderTest extends TestCase
 
     private const MANAGER_PAGES = [
         '/Categories', '/Product', '/Product/create', '/restaurant/product/{product}/edit', '/Subcategory',
-        '/abandoned_carts', '/admin/get-order-count', '/api/restaurant/check-new-orders', '/areas', '/branches',
+        '/abandoned_carts', '/api/restaurant/check-new-orders', '/areas', '/branches',
         '/branches/{branch}', '/cities', '/delivery-areas', '/get-products', '/integrations', '/orders',
         '/orders/Area', '/orders/advanced', '/orders/pos', '/orders/{order}/details',
         '/orders/{order}/print-data', '/printer-settings', '/profile', '/restaurant/show/analytics/{restaurant}',
-        '/revenue', '/revenue/data', '/revenue/pdf', '/reviews', '/staff', '/tables', '/theme-settings',
+        '/revenue', '/revenue/pdf', '/reviews', '/staff', '/tables', '/theme-settings',
         '/top-selling-products',
     ];
 

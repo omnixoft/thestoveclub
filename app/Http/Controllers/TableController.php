@@ -63,8 +63,4 @@ class TableController extends Controller
 
         return response()->json(['success' => 'Table Deleted', 'reload' => true]);
     }
-
-    // TableController.php mein products wala method
-    // ২. ফাইনাল অর্ডার সাবমিট করা
-
 }

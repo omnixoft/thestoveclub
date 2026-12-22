@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Area;
+use App\Models\Branch;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\Order;
@@ -41,7 +43,7 @@ class RestaurantController extends Controller
 
     private function renderStorefrontPage(string $view)
     {
-        $restaurant = \App\Models\Restaurant::with('integration')
+        $restaurant = Restaurant::with('integration')
             ->first();
 
         if (! $restaurant) {
@@ -81,11 +83,11 @@ class RestaurantController extends Controller
 
         $Banner = RestaurantBanner::where('restaurant_id', $restaurant->id)->get();
         $cities = City::where('restaurant_id', $restaurant->id)->get(['id', 'name', 'restaurant_id']);
-        $allAreas = \App\Models\Area::with(['city:id,name', 'restaurantArea'])
+        $allAreas = Area::with(['city:id,name', 'restaurantArea'])
             ->where('restaurant_id', $restaurant->id)
             ->orderBy('name')
             ->get();
-        $branches = \App\Models\Branch::where('restaurant_id', $restaurant->id)->get(['id', 'name', 'location', 'area_id', 'restaurant_id', 'opening_time', 'closing_time', 'extra_delivery_fee', 'is_closed', 'close_reason']);
+        $branches = Branch::where('restaurant_id', $restaurant->id)->get(['id', 'name', 'location', 'area_id', 'restaurant_id', 'opening_time', 'closing_time', 'extra_delivery_fee', 'is_closed', 'close_reason']);
 
         $popularProductIds = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
@@ -129,9 +131,6 @@ class RestaurantController extends Controller
 
         return compact('Product', 'Category', 'Banner', 'cities', 'allAreas', 'branches', 'popularProducts', 'productsByCategory', 'productsCatalog');
     }
-
-    //     // 2. Session se cart uthayein (Agar cart nahi hai to empty array le lein)
-    //     $cart = session()->get('cart', []);
 
     public function updateIntegrations(Request $request)
     {

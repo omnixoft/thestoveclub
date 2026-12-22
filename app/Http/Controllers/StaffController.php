@@ -8,7 +8,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Spatie\Permission\Models\Role;
 
 class StaffController extends Controller
 {
@@ -22,7 +24,7 @@ class StaffController extends Controller
 
         $Staff = Staff::with('user.roles')->where('branch_id', $authBranchId)->get();
 
-        $roles = \Spatie\Permission\Models\Role::whereNotIn('name', self::PROTECTED_ROLES)->get();
+        $roles = Role::whereNotIn('name', self::PROTECTED_ROLES)->get();
 
         return view('restourent.staff.index', compact('Staff', 'roles'));
     }
@@ -104,7 +106,7 @@ class StaffController extends Controller
     private function uploadFile($file, $suffix)
     {
         // Random name: ID card scans must not be guessable.
-        $name = \Illuminate\Support\Str::random(32).'_'.$suffix.'.'.$file->extension();
+        $name = Str::random(32).'_'.$suffix.'.'.$file->extension();
         $file->move(public_path('uploads/staff'), $name);
 
         return $name;

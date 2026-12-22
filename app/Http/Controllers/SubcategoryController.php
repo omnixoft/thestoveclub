@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Subcategory;
+use App\Support\ImageUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -83,7 +84,7 @@ class SubcategoryController extends Controller
                 unlink(public_path('restaurant/subcategories/'.$subcat->image));
             }
 
-            $subcat->image = \App\Support\ImageUpload::save($request->file('image'), 'restaurant/subcategories');
+            $subcat->image = ImageUpload::save($request->file('image'), 'restaurant/subcategories');
         }
 
         $subcat->save();
@@ -103,15 +104,5 @@ class SubcategoryController extends Controller
         }
 
         return response()->json(['error' => 'Subcategory Not Found']);
-    }
-
-    public function getSubcategories($category_id)
-    {
-        // Sirf us category ki subcategories fetch karein
-        $subcategories = \App\Models\Subcategory::where('category_id', $category_id)
-            ->where('status', 1)
-            ->get(['id', 'name']);
-
-        return response()->json($subcategories);
     }
 }

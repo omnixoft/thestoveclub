@@ -2,18 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AbandonedCart;
 use App\Models\Branch;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Restaurant;
+use App\Models\RestaurantArea;
+use App\Models\Review;
 use App\Models\Staff;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Stripe\PaymentIntent;
 use Stripe\Stripe;
 
 class OrderController extends Controller
@@ -40,7 +47,7 @@ class OrderController extends Controller
             }
 
             // Dropdown ke liye saari branches fetch karein
-            $branches = \App\Models\Branch::where('restaurant_id', $user->restaurant_id)->get();
+            $branches = Branch::where('restaurant_id', $user->restaurant_id)->get();
         }
         // 2. Role Check: Branch Staff (Cashier/Kitchen)
         else {
@@ -78,7 +85,7 @@ class OrderController extends Controller
         $request->validate(['status' => 'required|in:pending,accepted,preparing,ready,served,dispatched,delivered,cancelled']);
         $order = Order::visibleTo(auth()->user())->findOrFail($id);
 
-        \DB::beginTransaction();
+        DB::beginTransaction();
         try {
             $order->order_status = $request->status;
 
@@ -86,7 +93,7 @@ class OrderController extends Controller
             if ($request->status === 'delivered') {
                 $order->order_delivery_time = now();
                 $order->payment_status = 'paid';
-                $payment = \App\Models\Payment::where('order_id', $order->id)->first();
+                $payment = Payment::where('order_id', $order->id)->first();
                 if ($payment) {
                     $payment->status = 'success';
                     $payment->save();
@@ -96,14 +103,14 @@ class OrderController extends Controller
             // Cancelled Logic
             if ($request->status === 'cancelled') {
                 $order->payment_status = 'unpaid';
-                $payment = \App\Models\Payment::where('order_id', $order->id)->first();
+                $payment = Payment::where('order_id', $order->id)->first();
                 if ($payment) {
                     $payment->update(['status' => 'failed']);
                 }
             }
 
             $order->save();
-            \DB::commit();
+            DB::commit();
 
             $statusClasses = [
                 'pending' => 'badge-light', 'accepted' => 'badge-primary', 'preparing' => 'badge-info',
@@ -118,68 +125,12 @@ class OrderController extends Controller
                 'html' => view('restourent.order.partials.actions', compact('order'))->render(),
             ]);
         } catch (\Exception $e) {
-            \DB::rollback();
+            DB::rollback();
 
             report($e);
 
             return response()->json(['error' => 'Something went wrong. Please try again.'], 500);
         }
-    }
-
-    public function bulkUpdateStatus(Request $request)
-    {
-        $request->validate([
-            'order_ids' => 'required|array|min:1',
-            'order_ids.*' => 'integer|exists:orders,id',
-            'status' => 'required|string|in:accepted,preparing,ready,dispatched,delivered,cancelled',
-        ]);
-
-        $user = auth()->user();
-        $query = Order::whereIn('id', $request->order_ids);
-
-        if ($user->restaurant_id) {
-            $branchIds = \App\Models\Branch::where('restaurant_id', $user->restaurant_id)->pluck('id');
-            $query->where(function ($q) use ($user, $branchIds) {
-                $q->where('restaurant_id', $user->restaurant_id)
-                    ->orWhereIn('branch_id', $branchIds);
-            });
-        } elseif ($user->branch_id) {
-            $query->where('branch_id', $user->branch_id);
-        }
-
-        $orders = $query->get();
-        $updated = 0;
-
-        foreach ($orders as $order) {
-            $order->order_status = $request->status;
-
-            if ($request->status === 'delivered') {
-                $order->order_delivery_time = now();
-                $order->payment_status = 'paid';
-                $payment = \App\Models\Payment::where('order_id', $order->id)->first();
-                if ($payment) {
-                    $payment->status = 'success';
-                    $payment->save();
-                }
-            }
-
-            if ($request->status === 'cancelled') {
-                $order->payment_status = 'unpaid';
-                $payment = \App\Models\Payment::where('order_id', $order->id)->first();
-                if ($payment) {
-                    $payment->update(['status' => 'failed']);
-                }
-            }
-
-            $order->save();
-            $updated++;
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => $updated.' order(s) updated to '.ucfirst($request->status),
-            'updated' => $updated,
-        ]);
     }
 
     public function assignRider(Request $request)
@@ -205,7 +156,6 @@ class OrderController extends Controller
     public function store(Request $request)
     {
         $metaEventId = (string) Str::uuid();
-        // dd($request->all());
         // 1. Validation
         $request->validate([
             'delivery_name' => 'required',
@@ -230,7 +180,7 @@ class OrderController extends Controller
             if (! $branch_id) {
                 return response()->json(['status' => 'error', 'message' => 'Please select a branch'], 422);
             }
-            $branch = \App\Models\Branch::find($branch_id);
+            $branch = Branch::find($branch_id);
             $delivery_fee = 0;
             $delivery_time = 'N/A';
         } else {
@@ -242,14 +192,14 @@ class OrderController extends Controller
             }
 
             $branch = $request->filled('branch_id')
-                ? \App\Models\Branch::find($request->branch_id)
+                ? Branch::find($request->branch_id)
                 : null;
 
             if (! $branch) {
                 $areaId = (string) $request->area_id;
-                $branch = \App\Models\Branch::whereJsonContains('area_id', $areaId)->first();
+                $branch = Branch::whereJsonContains('area_id', $areaId)->first();
                 if (! $branch) {
-                    $branch = \App\Models\Branch::whereJsonContains('area_id', (int) $request->area_id)->first();
+                    $branch = Branch::whereJsonContains('area_id', (int) $request->area_id)->first();
                 }
             }
 
@@ -262,7 +212,7 @@ class OrderController extends Controller
             $branch_id = $branch->id;
 
             // Delivery Fee aur Time nikalna
-            $areaDetails = \App\Models\RestaurantArea::where('restaurant_id', $branch->restaurant_id)
+            $areaDetails = RestaurantArea::where('restaurant_id', $branch->restaurant_id)
                 ->where('area_id', $request->area_id)->first();
             if ($areaDetails) {
                 $baseFee = (int) ($areaDetails->delivery_fee ?? 0);
@@ -296,8 +246,8 @@ class OrderController extends Controller
         $all_items = $request->items;
         $firstItem = reset($all_items);
         $restaurant_id = $request->restaurant_id ?? $firstItem['restaurant_id'];
-        $restaurant = \App\Models\Restaurant::find($restaurant_id);
-        $branch = \App\Models\Branch::find($branch_id);
+        $restaurant = Restaurant::find($restaurant_id);
+        $branch = Branch::find($branch_id);
 
         if (! $restaurant) {
             return response()->json(['error' => 'Restaurant record missing'], 404);
@@ -314,9 +264,9 @@ class OrderController extends Controller
         $paymentStatus = 'pending';
 
         if ($request->payment_method === 'stripe') {
-            \Stripe\Stripe::setApiKey(config('services.stripe.secret'));
+            Stripe::setApiKey(config('services.stripe.secret'));
             try {
-                $intent = \Stripe\PaymentIntent::create([
+                $intent = PaymentIntent::create([
                     'amount' => (int) round($request->grand_total * 100), // Amount in paisa
                     'currency' => 'pkr',
                     'automatic_payment_methods' => ['enabled' => true, 'allow_redirects' => 'never'],
@@ -335,16 +285,16 @@ class OrderController extends Controller
         $statusForDb = ($request->payment_method === 'stripe') ? 'paid' : 'unpaid';
 
         // --- DATABASE TRANSACTION ---
-        \DB::beginTransaction();
+        DB::beginTransaction();
         try {
             $uniqueOrderId = 'ORD-'.strtoupper(bin2hex(random_bytes(6)));
             // Order Create
-            $order = \App\Models\Order::create([
+            $order = Order::create([
 
                 'meta_event_id' => $metaEventId,
                 'unique_order_id' => $uniqueOrderId,
                 'restaurant_id' => $restaurant_id,
-                'area_id' => $request->order_type === 'pickup' ? null : $request->area_id, // <--- YE ADD KAREIN
+                'area_id' => $request->order_type === 'pickup' ? null : $request->area_id,
                 'branch_id' => $branch_id,
                 'order_type' => $request->order_type ?? 'delivery',
                 'order_source' => in_array($request->order_source, ['website', 'mobile', 'chatbot', 'whatsapp', 'instagram'], true) ? $request->order_source : 'website',
@@ -385,7 +335,7 @@ class OrderController extends Controller
             DB::table('order_items')->insert($orderItemsData);
 
             // Payment Record Save
-            \App\Models\Payment::create([
+            Payment::create([
                 'order_id' => $order->id,
                 'restaurant_id' => $restaurant_id,
                 'branch_id' => $order->branch_id,
@@ -395,7 +345,7 @@ class OrderController extends Controller
                 'status' => ($statusForDb === 'paid') ? 'paid' : 'pending',
             ]);
             if ($request->filled('rating') || $request->filled('review_comment')) {
-                \App\Models\Review::create([
+                Review::create([
                     'order_id' => $order->id,
                     'customer_name' => $request->delivery_name,
                     'customer_phone' => $request->delivery_phone,
@@ -403,13 +353,13 @@ class OrderController extends Controller
                     'comment' => $request->review_comment,
                 ]);
             }
-            \DB::commit();
+            DB::commit();
             try {
                 $pixelId = config('services.facebook.pixel_id', '962600659598773');
                 $accessToken = config('services.facebook.access_token');
 
                 if ($accessToken) {
-                    \Illuminate\Support\Facades\Http::post("https://graph.facebook.com/v19.0/{$pixelId}/events", [
+                    Http::timeout(5)->post("https://graph.facebook.com/v19.0/{$pixelId}/events", [
                         'data' => [
                             [
                                 'event_name' => 'Purchase',
@@ -432,9 +382,9 @@ class OrderController extends Controller
                     ]);
                 }
             } catch (\Exception $capiException) {
-                \Log::error('CAPI Error: '.$capiException->getMessage());
+                Log::error('CAPI Error: '.$capiException->getMessage());
             }
-            \App\Models\AbandonedCart::where('restaurant_id', $restaurant_id)
+            AbandonedCart::where('restaurant_id', $restaurant_id)
                 ->where(function ($q) {
                     $q->where('user_id', auth()->id())
                         ->orWhere('session_id', session()->getId());
@@ -470,7 +420,7 @@ class OrderController extends Controller
                 'redirect' => url()->previous(),
             ]);
         } catch (\Exception $e) {
-            \DB::rollback();
+            DB::rollback();
 
             report($e);
 
@@ -594,8 +544,8 @@ class OrderController extends Controller
         }
 
         // --- PEHLE DATA CHECK KAREIN (Transaction se pehle) ---
-        $branch = \App\Models\Branch::find($user->branch_id);
-        $restaurant = \App\Models\Restaurant::find($user->restaurant_id);
+        $branch = Branch::find($user->branch_id);
+        $restaurant = Restaurant::find($user->restaurant_id);
 
         if (! $branch) {
             return response()->json([
@@ -617,7 +567,7 @@ class OrderController extends Controller
                 }
                 $order->items()->delete();
             } else {
-                $order = new \App\Models\Order;
+                $order = new Order;
             }
 
             $order->restaurant_id = $user->restaurant_id;
@@ -638,7 +588,7 @@ class OrderController extends Controller
 
             // Items Loop
             foreach ($request->cart as $item) {
-                $orderItem = new \App\Models\OrderItem;
+                $orderItem = new OrderItem;
                 $orderItem->order_id = $order->id;
                 $orderItem->product_id = $item['product_id'];
                 $orderItem->item_name_snapshot = $item['name'] ?? 'Item';
@@ -649,7 +599,7 @@ class OrderController extends Controller
             }
 
             // Payment entry
-            $payment = new \App\Models\Payment;
+            $payment = new Payment;
             $payment->order_id = $order->id;
             $payment->restaurant_id = $user->restaurant_id;
             $payment->branch_id = $user->branch_id;
@@ -702,7 +652,7 @@ class OrderController extends Controller
             // --- DYNAMIC DELIVERY FEE LOGIC ---
             $deliveryFee = 0;
             if ($order->order_type == 'delivery') {
-                $areaSetting = \App\Models\RestaurantArea::where('restaurant_id', $order->restaurant_id)
+                $areaSetting = RestaurantArea::where('restaurant_id', $order->restaurant_id)
                     ->where('area_id', $order->area_id)->first();
                 $deliveryFee = ($order->delivery_charges !== null && (float) $order->delivery_charges > 0)
                     ? (float) $order->delivery_charges

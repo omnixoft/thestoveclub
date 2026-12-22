@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Area;
+use App\Models\Branch;
 use App\Models\City;
+use App\Models\RestaurantArea;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -66,7 +69,7 @@ class CityController extends Controller
     public function getAreas($city_id)
     {
         // 'restaurantArea' relation ko eager load karein
-        $areas = \App\Models\Area::with('restaurantArea')
+        $areas = Area::with('restaurantArea')
             ->where('city_id', (int) $city_id)
             ->get();
 
@@ -79,13 +82,13 @@ class CityController extends Controller
 
     public function getDeliveryFee($area_id, Request $request)
     {
-        $details = \App\Models\RestaurantArea::where('area_id', $area_id)->first();
+        $details = RestaurantArea::where('area_id', $area_id)->first();
         $baseFee = (int) ($details?->delivery_fee ?? 0);
         $extraFee = 0;
         $isFar = false;
 
         if ($request->filled('branch_id')) {
-            $branch = \App\Models\Branch::find($request->query('branch_id'));
+            $branch = Branch::find($request->query('branch_id'));
             $address = $request->query('address');
             if ($branch && $branch->isAddressOrAreaFar($area_id, $address)) {
                 $isFar = true;

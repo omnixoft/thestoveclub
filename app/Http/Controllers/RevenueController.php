@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Area;
 use App\Models\Branch;
+use App\Models\Category;
 use App\Models\Order;
+use App\Models\OrderItem;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Yajra\DataTables\Facades\DataTables; // dompdf install hona chahiye
+use Illuminate\Support\Facades\DB;
+use Yajra\DataTables\Facades\DataTables;
 
 class RevenueController extends Controller
 {
@@ -119,34 +123,10 @@ class RevenueController extends Controller
 
         $resId = auth()->user()->restaurant_id;
         $branches = Branch::where('restaurant_id', $resId)->get(['id', 'name']);
-        $allAreas = \App\Models\Area::where('restaurant_id', $resId)->orderBy('name')->get(['id', 'name']);
+        $allAreas = Area::where('restaurant_id', $resId)->orderBy('name')->get(['id', 'name']);
         $orders = $all_orders;
 
         return view('restourent.branch.revenue', compact('stats', 'orders', 'branches', 'allAreas'));
-    }
-
-    public function getRevenueData(Request $request)
-    {
-        $query = $this->revenueOrdersQuery($request)->latest();
-        if ($request->filled('from_date')) {
-            $query->whereDate('created_at', '>=', $request->from_date);
-        }
-        if ($request->filled('to_date')) {
-            $query->whereDate('created_at', '<=', $request->to_date);
-        }
-        $orders = $query->limit(100)->get()->map(function ($row) {
-            return [
-                'id' => $row->id,
-                'unique_order_id' => $row->unique_order_id,
-                'order_type' => ucfirst(str_replace('_', ' ', $row->order_type)),
-                'payment_method' => strtoupper($row->payment_method),
-                'order_status' => ucfirst($row->order_status),
-                'total_amount' => 'Rs. '.number_format((float) $row->total_amount),
-                'created_at' => $row->created_at ? Carbon::parse($row->created_at)->timezone('Asia/Karachi')->format('d M Y, h:i A') : '-',
-            ];
-        });
-
-        return response()->json(['data' => $orders]);
     }
 
     // PDF Download Function
@@ -159,19 +139,15 @@ class RevenueController extends Controller
         return $pdf->download('Revenue_Report.pdf');
     }
 
-    //         // Base query: Sab orders fetch karein (sirf branch check karein)
-    //         $query = Order::where('branch_id', $branch_id);
-
     public function advancedReporting(Request $request)
     {
         $user = auth()->user();
-        $branch_id = $user->branch_id;
         $restaurant_id = $user->restaurant_id;
 
         if ($request->ajax()) {
             try {
                 // Base Query
-                $query = Order::where('branch_id', $branch_id);
+                $query = Order::visibleTo($user);
 
                 // Filters (Area, Category, Date) - Same as before
                 if ($request->filled('area_id')) {
@@ -187,20 +163,20 @@ class RevenueController extends Controller
                 }
                 if ($request->filled('start_date') && $request->filled('end_date')) {
                     $query->whereBetween('created_at', [
-                        \Carbon\Carbon::parse($request->start_date)->startOfDay(),
-                        \Carbon\Carbon::parse($request->end_date)->endOfDay(),
+                        Carbon::parse($request->start_date)->startOfDay(),
+                        Carbon::parse($request->end_date)->endOfDay(),
                     ]);
                 }
 
                 $clonedQuery = clone $query;
                 $orderIds = $clonedQuery->pluck('id');
 
-                // 🔥 1. REVENUE: Sirf 'delivered' orders ka total
+                // 1. REVENUE: Sirf 'delivered' orders ka total
                 $sumTotal = Order::whereIn('id', $orderIds)
                     ->where('order_status', 'delivered')
                     ->sum('total_amount');
 
-                // 🔥 2. PENDING: Sirf 'pending' orders ka count
+                // 2. PENDING: Sirf 'pending' orders ka count
                 $pendingOrders = Order::whereIn('id', $orderIds)
                     ->where('order_status', 'pending')
                     ->count();
@@ -208,7 +184,7 @@ class RevenueController extends Controller
                 $totalOrders = $clonedQuery->count();
 
                 // TOP 5 SELLING PRODUCTS
-                $topProducts = \App\Models\OrderItem::whereIn('order_id', $orderIds)
+                $topProducts = OrderItem::whereIn('order_id', $orderIds)
                     ->selectRaw('item_name_snapshot as label, SUM(quantity) as qty, SUM(total_price) as total')
                     ->groupBy('item_name_snapshot')
                     ->orderBy('qty', 'desc')
@@ -216,7 +192,7 @@ class RevenueController extends Controller
 
                 // CATEGORY WISE REVENUE (Sirf Delivered Orders ke items)
                 $deliveredOrderIds = Order::whereIn('id', $orderIds)->where('order_status', 'delivered')->pluck('id');
-                $catRevenue = \App\Models\OrderItem::whereIn('order_id', $deliveredOrderIds)
+                $catRevenue = OrderItem::whereIn('order_id', $deliveredOrderIds)
                     ->join('products', 'order_items.product_id', '=', 'products.id')
                     ->join('categories', 'products.category_id', '=', 'categories.id')
                     ->selectRaw('categories.name as label, SUM(order_items.total_price) as total')
@@ -247,8 +223,8 @@ class RevenueController extends Controller
             }
         }
 
-        $areas = \DB::table('areas')->where('restaurant_id', $restaurant_id)->get();
-        $categories = \App\Models\Category::where('restaurant_id', $restaurant_id)->get();
+        $areas = DB::table('areas')->where('restaurant_id', $restaurant_id)->get();
+        $categories = Category::where('restaurant_id', $restaurant_id)->get();
 
         return view('restourent.branch.advanced_reporting', compact('areas', 'categories'));
     }
@@ -259,7 +235,7 @@ class RevenueController extends Controller
         $branches = Branch::where('restaurant_id', $restaurant_id)->get();
 
         // Dependent Dropdown ke liye data
-        $allAreas = \DB::table('areas')->where('restaurant_id', $restaurant_id)->get();
+        $allAreas = DB::table('areas')->where('restaurant_id', $restaurant_id)->get();
 
         $orders = collect();
         $stats = ['total_sale' => 0, 'order_count' => 0];
@@ -282,6 +258,4 @@ class RevenueController extends Controller
 
         return view('restourent.area_reporting', compact('branches', 'allAreas', 'orders', 'stats'));
     }
-    // 2. Data fetch karega (AJAX)
-
 }

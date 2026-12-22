@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Spatie\Permission\Models\Role;
@@ -23,13 +23,13 @@ class UserController extends Controller
     }
 
     public function create()
-    {// $userId = Auth::id();
+    {
         $Role = Role::where('condition_dashboards', 2)->get();
 
         return view('user.create', compact('Role'));
     }
 
-    public function store(request $request)
+    public function store(Request $request)
     {
 
         $validator = Validator::make($request->all(), [
@@ -49,12 +49,12 @@ class UserController extends Controller
             return response()->json(['errors' => $validator->errors()]);
         }
 
-        if ($request->has('edit_id') && $request->edit_id != '' || $request->edit_id != null) {
+        if ($request->filled('edit_id')) {
             $Company = User::find($request->edit_id);
             // Agar edit ho raha hai toh purana restaurant dhundna
-            $Rest = \App\Models\Restaurant::where('owner_id', $request->edit_id)->first();
+            $Rest = Restaurant::where('owner_id', $request->edit_id)->first();
             if (! $Rest) {
-                $Rest = new \App\Models\Restaurant;
+                $Rest = new Restaurant;
             } // Safe check
 
             $msg = [
@@ -63,7 +63,7 @@ class UserController extends Controller
             ];
         } else {
             $Company = new User;
-            $Rest = new \App\Models\Restaurant; // Naya restaurant object
+            $Rest = new Restaurant; // Naya restaurant object
             $msg = [
                 'success' => 'User & Restaurant Created Successfully',
                 'redirect' => route('User.home'),
@@ -85,7 +85,7 @@ class UserController extends Controller
         $Company->save();
 
         // --- Role Assignment ---
-        $role = \Spatie\Permission\Models\Role::find($request->role);
+        $role = Role::find($request->role);
         $Company->syncRoles([$role->name]);
 
         // --- Restaurant Table Data (Aapke Schema ke mutabiq) ---
@@ -129,7 +129,7 @@ class UserController extends Controller
         $User = User::with('restaurant')->find($id);
 
         // Sirf wo roles mangwayein jinki condition_dashboards 2 hai
-        $Role = \Spatie\Permission\Models\Role::where('condition_dashboards', 2)->get();
+        $Role = Role::where('condition_dashboards', 2)->get();
 
         return view('user.edit', compact('User', 'Role'));
     }

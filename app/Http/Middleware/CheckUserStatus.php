@@ -2,21 +2,23 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Subscription;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class CheckUserStatus
 {
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  \Closure(Request): (\Symfony\Component\HttpFoundation\Response)  $next
      */
     public function handle($request, Closure $next)
     {
         // At most once every 10 minutes, not on every request.
-        if (auth()->check() && \Illuminate\Support\Facades\Cache::add('subscriptions:expiry-check', true, 600)) {
-            \App\Models\Subscription::autoExpireSubscriptions();
+        if (auth()->check() && Cache::add('subscriptions:expiry-check', true, 600)) {
+            Subscription::autoExpireSubscriptions();
         }
         // 1. Check karein ke user login hai
         // 2. Check karein ke status 'active' NAHI hai

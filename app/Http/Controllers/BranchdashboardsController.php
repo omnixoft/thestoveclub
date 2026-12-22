@@ -2,29 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\Plan;
+use App\Models\Product;
+use App\Models\Restaurant;
+use App\Models\RestaurantArea;
+use App\Models\Staff;
+use App\Models\Subscription;
 use App\Models\Table;
 use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
 
 class BranchdashboardsController extends Controller
 {
-    public function getOrderCount()
-    {
-        if (! auth()->check()) {
-            return response()->json(['error' => 'Unauthenticated'], 401);
-        }
-
-        $branch_id = auth()->user()->branch_id;
-        $pendingCount = \App\Models\Order::where('branch_id', $branch_id)
-            ->where('order_status', 'pending')
-            ->count();
-
-        return response()->json(['pending_count' => $pendingCount]);
-    }
-
     public function dashboard()
     {
 
@@ -42,9 +34,9 @@ class BranchdashboardsController extends Controller
         $branch_id = $user->branch_id;
 
         // 1. Basic Stats
-        $total_categories = \App\Models\Category::where('restaurant_id', $restaurant_id)->count();
-        $total_products = \App\Models\Product::where('restaurant_id', $restaurant_id)->count();
-        $total_staff = \App\Models\Staff::where('branch_id', $branch_id)->count();
+        $total_categories = Category::where('restaurant_id', $restaurant_id)->count();
+        $total_products = Product::where('restaurant_id', $restaurant_id)->count();
+        $total_staff = Staff::where('branch_id', $branch_id)->count();
         if ($total_staff === 0) {
             $total_staff = User::where('branch_id', $branch_id)->count();
         }
@@ -53,7 +45,7 @@ class BranchdashboardsController extends Controller
         $todayStart = Carbon::now($tz)->startOfDay()->timezone('UTC');
         $todayEnd = Carbon::now($tz)->endOfDay()->timezone('UTC');
 
-        $branchQuery = \App\Models\Order::where('branch_id', $branch_id);
+        $branchQuery = Order::where('branch_id', $branch_id);
         $today_sale = (clone $branchQuery)->whereNotIn('order_status', ['cancelled'])
             ->whereBetween('created_at', [$todayStart, $todayEnd])
             ->sum('total_amount');
@@ -64,7 +56,7 @@ class BranchdashboardsController extends Controller
         for ($i = 6; $i >= 0; $i--) {
             $dayStart = Carbon::now($tz)->subDays($i)->startOfDay()->timezone('UTC');
             $dayEnd = Carbon::now($tz)->subDays($i)->endOfDay()->timezone('UTC');
-            $total = \App\Models\Order::where('branch_id', $branch_id)
+            $total = Order::where('branch_id', $branch_id)
                 ->where('order_status', 'delivered')
                 ->whereBetween('created_at', [$dayStart, $dayEnd])
                 ->sum('total_amount');
@@ -76,20 +68,20 @@ class BranchdashboardsController extends Controller
         }
 
         // 3. Staff with Roles (Based on your staffs table)
-        $staff_members = \App\Models\Staff::with('user')
+        $staff_members = Staff::with('user')
             ->where('branch_id', $branch_id)
             ->latest()
             ->get();
 
         // 4. Assigned Areas & Delivery Fees
-        $branch = \App\Models\Branch::find($branch_id);
+        $branch = Branch::find($branch_id);
         $areaIds = [];
         if ($branch && $branch->area_id) {
             $decoded = is_array($branch->area_id) ? $branch->area_id : json_decode($branch->area_id, true);
             $areaIds = is_array($decoded) ? $decoded : [];
         }
 
-        $assigned_areas = \App\Models\RestaurantArea::with('area.city')
+        $assigned_areas = RestaurantArea::with('area.city')
             ->where('restaurant_id', $restaurant_id)
             ->when(! empty($areaIds), function ($q) use ($areaIds) {
                 $q->whereIn('area_id', $areaIds);
@@ -109,7 +101,7 @@ class BranchdashboardsController extends Controller
         $recent_orders = (clone $branchQuery)->latest()->take(10)->get();
 
         // 6. Category Breakdown
-        $categories_list = \App\Models\Category::withCount('products')
+        $categories_list = Category::withCount('products')
             ->where('restaurant_id', $restaurant_id)
             ->get();
 
@@ -132,27 +124,26 @@ class BranchdashboardsController extends Controller
         if ($user->hasRole('branch')) {
             return redirect()->route('branch.dashboard');
         }
-        // dd(auth()->.user()->getRoleNames());
         // Total Restaurants counts
-        $total_restaurants = \App\Models\Restaurant::count();
+        $total_restaurants = Restaurant::count();
 
         // Total Plans available
-        $total_plans = \App\Models\Plan::count();
+        $total_plans = Plan::count();
 
         // Active Subscriptions
-        $active_subscriptions = \App\Models\Subscription::where('status', 'active')->count();
+        $active_subscriptions = Subscription::where('status', 'active')->count();
 
         // Pending/Trial Subscriptions (Aapki migration mein trial default hai)
-        $pending_subscriptions = \App\Models\Subscription::where('status', 'trial')->count();
+        $pending_subscriptions = Subscription::where('status', 'trial')->count();
 
         // Total Revenue (Monthly price ka sum jo active subscriptions se aa raha hai)
         // Hum Join use karenge taake Plans table se price utha sakein
-        $total_subscription_revenue = \App\Models\Subscription::where('subscriptions.status', 'active')
+        $total_subscription_revenue = Subscription::where('subscriptions.status', 'active')
             ->join('plans', 'subscriptions.plan_id', '=', 'plans.id')
             ->sum('plans.price_monthly');
 
         // Recent 5 Subscription Requests (Real Data for Table)
-        $recent_requests = \App\Models\Subscription::with(['restaurant', 'plan'])
+        $recent_requests = Subscription::with(['restaurant', 'plan'])
             ->latest()
             ->take(5)
             ->get();
@@ -166,8 +157,4 @@ class BranchdashboardsController extends Controller
             'recent_requests'
         ));
     }
-
-    // AJAX update order status
-
-    // BranchdashboardsController.php ya WaiterController.php mein
 }

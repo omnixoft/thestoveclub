@@ -3,9 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
-use App\Models\Order;
-use App\Models\OrderItem; // You'll need an Order model
-use App\Models\Product; // And an OrderItem model
+use App\Models\Product;
 use Illuminate\Http\Request;
 
 class PosController extends Controller
@@ -23,7 +21,7 @@ class PosController extends Controller
     }
 
     /**
-     * Store the POS order.
+     * Products for the POS grid, filtered by category or search.
      */
     public function getProducts(Request $request)
     {

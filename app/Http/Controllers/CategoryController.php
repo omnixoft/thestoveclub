@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Restaurant;
+use App\Support\ImageUpload;
 use App\Support\WebsiteCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -73,7 +74,7 @@ class CategoryController extends Controller
                 unlink(public_path('restaurant/categories/'.$category->image));
             }
 
-            $category->image = \App\Support\ImageUpload::save($request->file('image'), 'restaurant/categories');
+            $category->image = ImageUpload::save($request->file('image'), 'restaurant/categories');
         }
 
         $category->save();

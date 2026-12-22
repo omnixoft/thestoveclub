@@ -231,7 +231,6 @@
                     // Currency Code nikalna (e.g., INR, SAR, PKR)
                     const currencyCode = Object.keys(country.currencies)[0];
                     document.getElementById('currency').value = currencyCode;
-                    console.log("Dynamic Currency Found: " + currencyCode);
                 }
 
                 // 2. Dynamic Timezone Fetching (GeoJS API)
@@ -241,7 +240,6 @@
 
                 if (tzData && tzData.timezone) {
                     document.getElementById('timezone').value = tzData.timezone;
-                    console.log("Dynamic Timezone Found: " + tzData.timezone);
                 }
 
             } catch (err) {

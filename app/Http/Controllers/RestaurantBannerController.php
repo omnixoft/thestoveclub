@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Restaurant;
 use App\Models\RestaurantBanner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -11,7 +12,7 @@ class RestaurantBannerController extends Controller
     public function index()
     {
         $banners = RestaurantBanner::with('restaurant')->get();
-        $restaurants = \App\Models\Restaurant::all();
+        $restaurants = Restaurant::all();
 
         return view('restourent.website_banners.index', compact('restaurants', 'banners'));
     }
@@ -47,8 +48,8 @@ class RestaurantBannerController extends Controller
         // Image upload
         if ($request->hasFile('image')) {
             // Delete old image if updating
-            if (isset($banner->image) && file_exists(public_path($banner->image))) {
-                unlink(public_path($banner->image));
+            if ($banner->image && is_file(public_path('restaurant/banners/'.$banner->image))) {
+                unlink(public_path('restaurant/banners/'.$banner->image));
             }
 
             $file = $request->file('image');
@@ -73,8 +74,8 @@ class RestaurantBannerController extends Controller
     {
         $banner = RestaurantBanner::find($id);
         if ($banner) {
-            if (isset($banner->image) && file_exists(public_path($banner->image))) {
-                unlink(public_path($banner->image));
+            if ($banner->image && is_file(public_path('restaurant/banners/'.$banner->image))) {
+                unlink(public_path('restaurant/banners/'.$banner->image));
             }
             $banner->delete();
 

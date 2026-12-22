@@ -32,11 +32,6 @@ class Product extends Model
         return $this->hasMany(ProductAddon::class, 'product_id');
     }
 
-    public function scopeForCurrentRestaurant($query)
-    {
-        return $query->where('restaurant_id', auth()->user()->restaurant_id);
-    }
-
     public function scopeAvailableForSale($query)
     {
         return $query->where('is_available', 1)

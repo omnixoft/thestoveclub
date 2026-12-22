@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Area;
 use App\Models\Branch;
 use App\Models\City;
+use App\Models\Order;
+use App\Models\Restaurant;
 use App\Models\User;
+use App\Support\WebsiteCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -65,7 +68,7 @@ class BranchController extends Controller
 
                 if (! empty($intersect)) {
                     // Pehle area ka naam nikaalein user ko dikhane ke liye
-                    $areaName = \App\Models\Area::whereIn('id', $intersect)->pluck('name')->first();
+                    $areaName = Area::whereIn('id', $intersect)->pluck('name')->first();
 
                     return response()->json([
                         'errors' => ['area_id' => ["Area '$areaName' is already assigned to branch: {$otherBranch->name}"]],
@@ -101,7 +104,7 @@ class BranchController extends Controller
         $branch->is_closed = $request->boolean('is_closed') ? 1 : 0;
         $branch->close_reason = $request->boolean('is_closed') ? $request->close_reason : null;
         $branch->save();
-        \App\Support\WebsiteCache::clearHomepage($authResId);
+        WebsiteCache::clearHomepage($authResId);
 
         // 2. Save or Update Manager User
         if ($manager) {
@@ -127,22 +130,6 @@ class BranchController extends Controller
         }
 
         return response()->json($msg);
-    }
-
-    public function updatePrinterStatus()
-    {
-        $user = auth()->user();
-
-        // Check if user has a branch
-        if ($user->branch) {
-            $user->branch->update([
-                'printer_setup_done' => 1,
-            ]);
-
-            return response()->json(['success' => true]);
-        }
-
-        return response()->json(['success' => false], 403);
     }
 
     public function getPrinterSettings()
@@ -189,20 +176,13 @@ class BranchController extends Controller
     public function show($id)
     {
         $user = auth()->user();
-        $branch = \App\Models\Branch::where('restaurant_id', $user->restaurant_id)
+        $branch = Branch::where('restaurant_id', $user->restaurant_id)
             ->where('id', $id)
             ->firstOrFail();
 
-        $orderQuery = \App\Models\Order::where('branch_id', $id);
+        $orderQuery = Order::where('branch_id', $id);
 
-        $stats = [
-            'total_revenue' => (clone $orderQuery)->where('order_status', 'delivered')->sum('total_amount'),
-            'delivery_sales' => (clone $orderQuery)->where('order_status', 'delivered')->where('order_type', 'delivery')->sum('total_amount'),
-            'takeaway_sales' => (clone $orderQuery)->where('order_status', 'delivered')->where('order_type', 'takeaway')->sum('total_amount'),
-            'total_orders' => (clone $orderQuery)->count(),
-            'cancelled_orders' => (clone $orderQuery)->where('order_status', 'cancelled')->count(),
-            'estimated_loss' => (clone $orderQuery)->where('order_status', 'cancelled')->sum('total_amount'),
-        ];
+        $stats = $this->orderStats($orderQuery);
 
         // Yahan paginate lagaya hai (10 orders per page)
         $recent_orders = $orderQuery->latest()->paginate(10);
@@ -214,22 +194,15 @@ class BranchController extends Controller
     {
         // Restaurant aur uski branches ko find karein
         abort_unless(auth()->user()->hasRole('super-admin') || auth()->user()->restaurant_id === $id, 403);
-        $restaurant = \App\Models\Restaurant::with('branches')->findOrFail($id);
+        $restaurant = Restaurant::with('branches')->findOrFail($id);
 
         // Saari branches ki IDs nikalyein
         $branchIds = $restaurant->branches->pluck('id');
 
         // Tamam branches ke orders ki query
-        $orderQuery = \App\Models\Order::whereIn('branch_id', $branchIds);
+        $orderQuery = Order::whereIn('branch_id', $branchIds);
 
-        $stats = [
-            'total_revenue' => (clone $orderQuery)->where('order_status', 'delivered')->sum('total_amount'),
-            'delivery_sales' => (clone $orderQuery)->where('order_status', 'delivered')->where('order_type', 'delivery')->sum('total_amount'),
-            'takeaway_sales' => (clone $orderQuery)->where('order_status', 'delivered')->where('order_type', 'takeaway')->sum('total_amount'),
-            'total_orders' => (clone $orderQuery)->count(),
-            'cancelled_orders' => (clone $orderQuery)->where('order_status', 'cancelled')->count(),
-            'estimated_loss' => (clone $orderQuery)->where('order_status', 'cancelled')->sum('total_amount'),
-        ];
+        $stats = $this->orderStats($orderQuery);
 
         // Tamam branches ke recent orders
         $recent_orders = $orderQuery->with('branch')->latest()->paginate(15);
@@ -249,7 +222,7 @@ class BranchController extends Controller
         if ($branch) {
             // 1. Is branch se linked users (managers) delete karein
             // Note: Agar aap manager ka record rakhna chahte hain to delete na karein
-            \App\Models\User::where('branch_id', $branch->id)->delete();
+            User::where('branch_id', $branch->id)->delete();
 
             // 2. Branch delete karein
             $branch->delete();
@@ -270,7 +243,7 @@ class BranchController extends Controller
         $branch->close_reason = $isClosed ? trim((string) $request->input('close_reason', '')) : null;
         $branch->save();
 
-        \App\Support\WebsiteCache::clearHomepage($authResId);
+        WebsiteCache::clearHomepage($authResId);
 
         return response()->json([
             'status' => 'success',
@@ -278,5 +251,17 @@ class BranchController extends Controller
             'close_reason' => $branch->close_reason,
             'message' => $isClosed ? 'Branch closed with reason saved.' : 'Branch reopened.',
         ]);
+    }
+
+    private function orderStats($orderQuery): array
+    {
+        return [
+            'total_revenue' => (clone $orderQuery)->where('order_status', 'delivered')->sum('total_amount'),
+            'delivery_sales' => (clone $orderQuery)->where('order_status', 'delivered')->where('order_type', 'delivery')->sum('total_amount'),
+            'takeaway_sales' => (clone $orderQuery)->where('order_status', 'delivered')->where('order_type', 'takeaway')->sum('total_amount'),
+            'total_orders' => (clone $orderQuery)->count(),
+            'cancelled_orders' => (clone $orderQuery)->where('order_status', 'cancelled')->count(),
+            'estimated_loss' => (clone $orderQuery)->where('order_status', 'cancelled')->sum('total_amount'),
+        ];
     }
 }
