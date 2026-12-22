@@ -28,4 +28,4 @@ jobs:
             **/vendor/**
             .env
             storage/**
-            public/storage/**
+            public/storage/** 
