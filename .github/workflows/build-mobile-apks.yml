@@ -1,4 +1,4 @@
-name: Build Mobile APKs (Local Testing)
+name: Build Mobile APKs (Live Data)
 
 on:
   workflow_dispatch:
