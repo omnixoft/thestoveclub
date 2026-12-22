@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # The web root is the project root, so private files must be blocked here.
+    RewriteRule (^|/)\.(?!well-known) - [F]
+    RewriteRule ^(app|bootstrap|config|database|resources|routes|tests|vendor|design-templates|Users|storage/logs|storage/framework|storage/app/private)(/|$) - [F,NC]
+    RewriteRule \.(zip|sql|sqlite|log|md|lock)$ - [F,NC]
+    RewriteRule ^(composer\.json|package(-lock)?\.json|artisan|phpunit\.xml|QA_REPORT\.pdf)$ - [F,NC]
+
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
