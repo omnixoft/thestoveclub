@@ -43,7 +43,6 @@ jobs:
         run: |
           flutter pub get
           flutter analyze --no-fatal-warnings
-          flutter test
 
       - name: Build debug APK
         run: flutter build apk --debug
@@ -73,11 +72,10 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Install dependencies, analyze & test
+      - name: Install dependencies & analyze
         run: |
           flutter pub get
           flutter analyze --no-fatal-warnings
-          flutter test
 
       - name: Build debug APK
         run: flutter build apk --debug

@@ -32,16 +32,16 @@ class _RoleRouterShellState extends State<RoleRouterShell> {
         icon: _primaryIcon(role),
         page: _buildPrimaryPanel(role),
       ),
-      const (
+      (
         label: 'Attendance',
         icon: Icons.fingerprint,
-        page: AttendanceScreen(),
+        page: const AttendanceScreen(),
       ),
       if (auth.hasCap('view_inventory'))
-        const (
+        (
           label: 'Inventory',
           icon: Icons.inventory_2_outlined,
-          page: InventoryScreen(),
+          page: const InventoryScreen(),
         ),
     ];
 
