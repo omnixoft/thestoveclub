@@ -29,8 +29,9 @@ class DummyDataSeeder extends Seeder
 {
     public function run(): void
     {
-        if (!app()->environment(['local', 'testing'])) {
+        if (! app()->environment(['local', 'testing'])) {
             $this->command?->warn('DummyDataSeeder skipped: only runs in local/testing environment.');
+
             return;
         }
 
@@ -82,7 +83,7 @@ class DummyDataSeeder extends Seeder
                 'shift_start_time' => '11:00:00',
                 'shift_end_time' => '23:00:00',
             ])->save();
-            if (!$user->hasRole($role)) {
+            if (! $user->hasRole($role)) {
                 $user->assignRole($role);
             }
             $users[$role] = $user;
@@ -90,7 +91,7 @@ class DummyDataSeeder extends Seeder
 
         // Seed today's attendance for staff so "Present now" and rider assignment work immediately.
         foreach (['branch', 'branch-cashier', 'branch-kitchen', 'waiter', 'rider'] as $staffRole) {
-            if (!isset($users[$staffRole])) {
+            if (! isset($users[$staffRole])) {
                 continue;
             }
             StaffAttendance::firstOrCreate(
@@ -181,7 +182,7 @@ class DummyDataSeeder extends Seeder
         // Tables for waiter testing.
         for ($i = 1; $i <= 6; $i++) {
             Table::firstOrCreate(
-                ['branch_id' => $branch->id, 'table_name' => 'T' . $i],
+                ['branch_id' => $branch->id, 'table_name' => 'T'.$i],
                 [
                     'restaurant_id' => $restaurant->id,
                     'seats' => 4,
@@ -204,7 +205,7 @@ class DummyDataSeeder extends Seeder
 
             foreach ($samples as [$status, $type, $riderId]) {
                 $order = Order::create([
-                    'unique_order_id' => 'DUMMY-' . strtoupper(Str::random(6)),
+                    'unique_order_id' => 'DUMMY-'.strtoupper(Str::random(6)),
                     'restaurant_id' => $restaurant->id,
                     'branch_id' => $branch->id,
                     'order_type' => $type,

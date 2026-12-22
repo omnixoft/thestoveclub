@@ -15,9 +15,13 @@ class StaffApiTest extends TestCase
     use RefreshDatabase;
 
     private string $restaurantId;
+
     private int $branchId;
+
     private int $productId;
+
     private int $tableId;
+
     private array $users = [];
 
     protected function setUp(): void
@@ -63,7 +67,7 @@ class StaffApiTest extends TestCase
 
         foreach (['branch-kitchen', 'rider', 'waiter', 'branch-cashier', 'branch'] as $role) {
             $user = User::create([
-                'name' => ucfirst($role), 'email' => $role . '@example.com',
+                'name' => ucfirst($role), 'email' => $role.'@example.com',
                 'password' => 'password123', 'status' => 'active',
             ]);
             $user->forceFill([
@@ -84,7 +88,7 @@ class StaffApiTest extends TestCase
     private function makeOrder(string $status, array $extra = []): int
     {
         return DB::table('orders')->insertGetId(array_merge([
-            'unique_order_id' => 'ORD-' . strtoupper(Str::random(6)),
+            'unique_order_id' => 'ORD-'.strtoupper(Str::random(6)),
             'restaurant_id' => $this->restaurantId,
             'branch_id' => $this->branchId,
             'order_type' => 'delivery',

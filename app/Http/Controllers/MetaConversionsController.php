@@ -14,7 +14,7 @@ class MetaConversionsController extends Controller
             'event_source_url' => 'required|url|max:2048',
         ]);
 
-        if (!$metaConversionsApi->sendPageView(
+        if (! $metaConversionsApi->sendPageView(
             $request,
             $validated['event_id'],
             $validated['event_source_url']

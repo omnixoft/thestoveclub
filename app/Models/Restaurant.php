@@ -3,44 +3,47 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use App\Models\User;
 use Illuminate\Support\Str;
+
 class Restaurant extends Model
 {
+    protected $guarded = [];
 
-     protected $guarded = [];
-     protected $casts = [
-         'theme_colors' => 'array',
-     ];
+    protected $casts = [
+        'theme_colors' => 'array',
+    ];
+
     public function owner()
-{
-    return $this->belongsTo(User::class, 'owner_id');
-}
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
 
-public function banners()
-{
-    return $this->hasMany(RestaurantBanner::class);
-}
+    public function banners()
+    {
+        return $this->hasMany(RestaurantBanner::class);
+    }
 
-public function subscription() {
-    return $this->hasOne(Subscription::class)->latestOfMany();
-}
+    public function subscription()
+    {
+        return $this->hasOne(Subscription::class)->latestOfMany();
+    }
 
-public function categories(): HasMany
+    public function categories(): HasMany
     {
         return $this->hasMany(Category::class, 'restaurant_id');
     }
 
-    public function branches() {
-    return $this->hasMany(Branch::class);
-}
+    public function branches()
+    {
+        return $this->hasMany(Branch::class);
+    }
 
-public function integration() {
-    return $this->hasOne(RestaurantIntegration::class);
-}
+    public function integration()
+    {
+        return $this->hasOne(RestaurantIntegration::class);
+    }
 
-
-public $incrementing = false;
+    public $incrementing = false;
 
     // Batayein ke ID string type hai
     protected $keyType = 'string';

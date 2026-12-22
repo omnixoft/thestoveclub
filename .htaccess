@@ -9,6 +9,7 @@
     RewriteRule (^|/)\.(?!well-known) - [F]
     RewriteRule ^(app|bootstrap|config|database|resources|routes|tests|vendor|design-templates|Users|storage/logs|storage/framework|storage/app/private)(/|$) - [F,NC]
     RewriteRule \.(zip|sql|sqlite|log|md|lock)$ - [F,NC]
+    RewriteRule ^(public/)?(restaurant|restaurant_images|uploads)/.*\.(php\d?|phtml|phar)$ - [F,NC]
     RewriteRule ^(composer\.json|package(-lock)?\.json|artisan|phpunit\.xml|QA_REPORT\.pdf)$ - [F,NC]
 
     RewriteCond %{HTTP:Authorization} .
@@ -18,7 +19,26 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
+    # Views link assets as if public/ were the web root.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{DOCUMENT_ROOT}/public/$1 -f
+    RewriteRule ^(.+)$ public/$1 [L]
+
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
+</IfModule>
+
+# Faster repeat visits: compress text and let browsers keep static files.
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript application/json image/svg+xml
+</IfModule>
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType font/woff2 "access plus 30 days"
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
 </IfModule>

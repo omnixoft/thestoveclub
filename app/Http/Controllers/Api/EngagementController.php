@@ -51,11 +51,11 @@ class EngagementController extends Controller
 
         $order = Order::where('unique_order_id', $data['order_id'])->first();
 
-        if (!$order || $this->normalizePhone($order->delivery_phone) !== $this->normalizePhone($data['phone'])) {
+        if (! $order || $this->normalizePhone($order->delivery_phone) !== $this->normalizePhone($data['phone'])) {
             return response()->json(['success' => false, 'message' => 'Order not found'], 404);
         }
 
-        if (!in_array($order->order_status, ['delivered', 'served'], true)) {
+        if (! in_array($order->order_status, ['delivered', 'served'], true)) {
             return response()->json([
                 'success' => false,
                 'message' => 'You can review an order after it is delivered.',
@@ -88,6 +88,7 @@ class EngagementController extends Controller
 
         if (empty($data['cart'])) {
             AbandonedCart::where('session_id', $data['session_id'])->delete();
+
             return response()->json(['success' => true, 'message' => 'Cart cleared']);
         }
 
@@ -107,8 +108,9 @@ class EngagementController extends Controller
     {
         $digits = preg_replace('/\D+/', '', (string) $phone);
         if (str_starts_with($digits, '92')) {
-            $digits = '0' . substr($digits, 2);
+            $digits = '0'.substr($digits, 2);
         }
+
         return $digits;
     }
 }

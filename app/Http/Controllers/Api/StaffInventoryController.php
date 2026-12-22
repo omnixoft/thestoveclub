@@ -50,7 +50,7 @@ class StaffInventoryController extends Controller
         ]);
 
         $restaurantId = $user->restaurant_id ?? Branch::find($user->branch_id)?->restaurant_id;
-        if (!$restaurantId) {
+        if (! $restaurantId) {
             return $this->fail('Your account is not linked to a restaurant', 422);
         }
 
@@ -134,7 +134,7 @@ class StaffInventoryController extends Controller
 
         $data = $request->validate([
             'inventory_item_id' => ['required', 'integer', 'exists:inventory_items,id'],
-            'type' => ['required', 'in:' . implode(',', $allowedTypes)],
+            'type' => ['required', 'in:'.implode(',', $allowedTypes)],
             'quantity' => ['required', 'numeric', 'not_in:0'],
             'unit_cost' => ['nullable', 'numeric', 'min:0'],
             'supplier_name' => ['nullable', 'string', 'max:120'],
@@ -142,7 +142,7 @@ class StaffInventoryController extends Controller
         ]);
 
         $item = $this->scopeBranchQuery(InventoryItem::query(), $user)->find($data['inventory_item_id']);
-        if (!$item) {
+        if (! $item) {
             return $this->fail('Inventory item not found', 404);
         }
 

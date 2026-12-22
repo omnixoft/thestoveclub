@@ -2,11 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use App\Models\User;
-use Illuminate\Support\Facades\Hash;
 
 class SuperAdminPermissionSeeder extends Seeder
 {
@@ -97,7 +97,6 @@ class SuperAdminPermissionSeeder extends Seeder
             ['name' => 'rider'],
             ['guard_name' => 'web', 'condition_dashboards' => 5]
         );
-      
 
         /*
         |--------------------------------------------------------------------------
@@ -156,7 +155,7 @@ class SuperAdminPermissionSeeder extends Seeder
             ]
         );
 
-        if (!$user->hasRole('super-admin')) {
+        if (! $user->hasRole('super-admin')) {
             $user->assignRole($superAdmin);
         }
     }

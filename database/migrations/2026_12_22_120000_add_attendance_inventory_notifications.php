@@ -9,24 +9,24 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            if (!Schema::hasColumn('users', 'salary_type')) {
+            if (! Schema::hasColumn('users', 'salary_type')) {
                 $table->string('salary_type')->nullable()->default('monthly');
             }
-            if (!Schema::hasColumn('users', 'salary_amount')) {
+            if (! Schema::hasColumn('users', 'salary_amount')) {
                 $table->decimal('salary_amount', 12, 2)->nullable()->default(0);
             }
-            if (!Schema::hasColumn('users', 'shift_start_time')) {
+            if (! Schema::hasColumn('users', 'shift_start_time')) {
                 $table->time('shift_start_time')->nullable();
             }
-            if (!Schema::hasColumn('users', 'shift_end_time')) {
+            if (! Schema::hasColumn('users', 'shift_end_time')) {
                 $table->time('shift_end_time')->nullable();
             }
-            if (!Schema::hasColumn('users', 'weekly_off_day')) {
+            if (! Schema::hasColumn('users', 'weekly_off_day')) {
                 $table->string('weekly_off_day')->nullable();
             }
         });
 
-        if (!Schema::hasTable('staff_attendances')) {
+        if (! Schema::hasTable('staff_attendances')) {
             Schema::create('staff_attendances', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -48,7 +48,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasTable('inventory_items')) {
+        if (! Schema::hasTable('inventory_items')) {
             Schema::create('inventory_items', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('restaurant_id')->index();
@@ -64,7 +64,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasTable('stock_movements')) {
+        if (! Schema::hasTable('stock_movements')) {
             Schema::create('stock_movements', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('inventory_item_id')->constrained('inventory_items')->cascadeOnDelete();
@@ -81,7 +81,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasTable('product_recipes')) {
+        if (! Schema::hasTable('product_recipes')) {
             Schema::create('product_recipes', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('product_id')->constrained()->cascadeOnDelete();
@@ -93,7 +93,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasTable('notifications')) {
+        if (! Schema::hasTable('notifications')) {
             Schema::create('notifications', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('user_id')->constrained()->cascadeOnDelete();

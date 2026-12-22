@@ -20,13 +20,13 @@ trait InteractsWithStaff
     protected function staffUser(Request $request, ?array $roles = null): User|JsonResponse
     {
         $user = $request->user();
-        if (!$user || !$user->hasAnyRole(self::STAFF_ROLES, 'web')) {
+        if (! $user || ! $user->hasAnyRole(self::STAFF_ROLES, 'web')) {
             return $this->fail('Staff access only', 403);
         }
         if ($user->status && $user->status !== 'active') {
             return $this->fail('Your account is not active. Contact admin.', 403);
         }
-        if ($roles !== null && !$user->hasAnyRole($roles, 'web')) {
+        if ($roles !== null && ! $user->hasAnyRole($roles, 'web')) {
             return $this->fail('Your role cannot perform this action', 403);
         }
 
@@ -60,7 +60,7 @@ trait InteractsWithStaff
         string $body,
         array $data = []
     ): void {
-        if (!Schema::hasTable('notifications')) {
+        if (! Schema::hasTable('notifications')) {
             return;
         }
 
@@ -83,7 +83,7 @@ trait InteractsWithStaff
 
     protected function notifyUser(int $userId, string $type, string $title, string $body, array $data = []): void
     {
-        if (!Schema::hasTable('notifications')) {
+        if (! Schema::hasTable('notifications')) {
             return;
         }
 

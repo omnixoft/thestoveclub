@@ -2,11 +2,11 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Pagination\Paginator;
-use Illuminate\Support\Facades\View;
-use Illuminate\Support\Facades\Auth;
 use App\Models\Restaurant;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,34 +21,23 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-  public function boot()
-{
-    if ($this->app->environment('production')) {
-        \Illuminate\Support\Facades\URL::forceScheme('https');
-    }
+    public function boot()
+    {
+        if ($this->app->environment('production')) {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
 
-    Paginator::useBootstrap();
+        Paginator::useBootstrap();
 
-    View::composer('*', function ($view) {
-            if (Auth::check()) {
-                $user = Auth::user();
-                
-                // User ke restaurant ka data fetch karein
-                // Maan lijiye ke user model mein 'restaurant_id' ka column hai
-                $restaurant = Restaurant::find($user->restaurant_id);
+        // Runs for every view and partial, so look each restaurant's logo up only once.
+        $logos = [];
+        View::composer('*', function ($view) use (&$logos) {
+            $id = (string) Auth::user()?->restaurant_id;
+            $logos[$id] ??= ($logo = $id ? Restaurant::find($id)?->logo : null)
+                ? asset('public/restaurant/logos/'.$logo)
+                : asset('public/assets/teamuran/teamuran.png');
 
-                if ($restaurant && $restaurant->logo) {
-                    $brandLogo = asset('public/restaurant/logos/' . $restaurant->logo);
-                } else {
-                    // Default logo agar restaurant ka apna logo na ho
-                    $brandLogo = asset('public/assets/teamuran/teamuran.png');
-                }
-
-                $view->with('brandLogo', $brandLogo);
-            } else {
-                // Guests ke liye default logo
-                $view->with('brandLogo', asset('public/assets/teamuran/teamuran.png'));
-            }
+            $view->with('brandLogo', $logos[$id]);
         });
-}
+    }
 }

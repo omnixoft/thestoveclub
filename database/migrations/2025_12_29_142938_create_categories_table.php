@@ -11,16 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-      Schema::create('categories', function (Blueprint $table) {
-    $table->id();
-    $table->uuid('restaurant_id');
-    $table->string('name');
-    $table->string('slug')->nullable();
-    $table->string('image')->nullable();
-    $table->boolean('status')->default(1);
-    $table->integer('sort_order')->default(0);
-    $table->timestamps();
-});
+        Schema::create('categories', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('restaurant_id');
+            $table->string('name');
+            $table->string('slug')->nullable();
+            $table->string('image')->nullable();
+            $table->boolean('status')->default(1);
+            $table->integer('sort_order')->default(0);
+            $table->timestamps();
+        });
     }
 
     /**

@@ -11,16 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-      Schema::create('subscriptions', function (Blueprint $table) {
-    $table->id();
-    $table->uuid('restaurant_id'); // Match UUID
-    $table->unsignedBigInteger('plan_id'); 
-    $table->date('start_date');
-    $table->date('end_date');
-    $table->enum('status',['trial','active','expired'])->default('trial');
-    $table->boolean('auto_renew')->default(1);
-    $table->timestamps();
-});
+        Schema::create('subscriptions', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('restaurant_id'); // Match UUID
+            $table->unsignedBigInteger('plan_id');
+            $table->date('start_date');
+            $table->date('end_date');
+            $table->enum('status', ['trial', 'active', 'expired'])->default('trial');
+            $table->boolean('auto_renew')->default(1);
+            $table->timestamps();
+        });
     }
 
     /**

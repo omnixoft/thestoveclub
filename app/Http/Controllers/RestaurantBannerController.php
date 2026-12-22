@@ -13,14 +13,14 @@ class RestaurantBannerController extends Controller
         $banners = RestaurantBanner::with('restaurant')->get();
         $restaurants = \App\Models\Restaurant::all();
 
-        return view("restourent.website_banners.index", compact('restaurants','banners'));
+        return view('restourent.website_banners.index', compact('restaurants', 'banners'));
     }
 
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'restaurant_id' => 'required|exists:restaurants,id',
-            'image' => 'required',
+            'image' => 'required|image|mimes:jpg,jpeg,png,webp,gif|max:4096',
         ]);
 
         if ($validator->fails()) {
@@ -32,13 +32,13 @@ class RestaurantBannerController extends Controller
             $banner = RestaurantBanner::find($request->edit_id);
             $msg = [
                 'success' => 'Banner Updated Successfully',
-                'reload' => true
+                'reload' => true,
             ];
         } else {
-            $banner = new RestaurantBanner();
+            $banner = new RestaurantBanner;
             $msg = [
                 'success' => 'Banner Created Successfully',
-                'redirect' => route('Banners.home')
+                'redirect' => route('Banners.home'),
             ];
         }
 
@@ -52,15 +52,15 @@ class RestaurantBannerController extends Controller
             }
 
             $file = $request->file('image');
-            $filename = time() . '_' . $file->getClientOriginalName();
+            $filename = time().'_'.uniqid().'.'.$file->extension();
             $destinationPath = public_path('restaurant/banners');
 
-            if (!file_exists($destinationPath)) {
+            if (! file_exists($destinationPath)) {
                 mkdir($destinationPath, 0755, true);
             }
 
             $file->move($destinationPath, $filename);
-            $banner->image =  $filename;
+            $banner->image = $filename;
         }
 
         $banner->save();
@@ -72,13 +72,15 @@ class RestaurantBannerController extends Controller
     public function delete($id)
     {
         $banner = RestaurantBanner::find($id);
-        if($banner){
+        if ($banner) {
             if (isset($banner->image) && file_exists(public_path($banner->image))) {
                 unlink(public_path($banner->image));
             }
             $banner->delete();
+
             return redirect()->back()->with('success', 'Banner Deleted Successfully');
         }
+
         return redirect()->back()->with('error', 'Banner not found');
     }
 }

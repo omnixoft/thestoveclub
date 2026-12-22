@@ -46,11 +46,11 @@ class StaffNotificationController extends Controller
         }
 
         $notification = AppNotification::where('user_id', $user->id)->find($id);
-        if (!$notification) {
+        if (! $notification) {
             return $this->fail('Notification not found', 404);
         }
 
-        if (!$notification->read_at) {
+        if (! $notification->read_at) {
             $notification->read_at = now();
             $notification->save();
         }

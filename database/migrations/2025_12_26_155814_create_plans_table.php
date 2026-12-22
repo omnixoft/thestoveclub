@@ -11,15 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-     // Plans
-Schema::create('plans', function (Blueprint $table) {
-    $table->id();
-    $table->string('name');
-    $table->decimal('price_monthly', 8, 2)->default(0);
-    $table->timestamps();
-});
+        // Plans
+        Schema::create('plans', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->decimal('price_monthly', 8, 2)->default(0);
+            $table->timestamps();
+        });
 
-// Subscriptions
+        // Subscriptions
 
     }
 

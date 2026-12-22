@@ -10,10 +10,11 @@ class Area extends Model
     {
         return $this->belongsTo(City::class, 'city_id');
     }
-public function restaurantArea()
-{
-    // Agar ek area ki multiple restaurants ke liye alag fees hai, 
-    // to yahan hasOne ya hasMany use hoga context ke mutabiq.
-    return $this->hasOne(RestaurantArea::class, 'area_id');
-}
+
+    public function restaurantArea()
+    {
+        // Agar ek area ki multiple restaurants ke liye alag fees hai,
+        // to yahan hasOne ya hasMany use hoga context ke mutabiq.
+        return $this->hasOne(RestaurantArea::class, 'area_id');
+    }
 }

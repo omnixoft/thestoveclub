@@ -9,13 +9,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (!Schema::hasColumn('users', 'phone')) {
+        if (! Schema::hasColumn('users', 'phone')) {
             Schema::table('users', function (Blueprint $table) {
                 $table->string('phone')->nullable()->index();
             });
         }
 
-        if (!Schema::hasColumn('orders', 'user_id')) {
+        if (! Schema::hasColumn('orders', 'user_id')) {
             Schema::table('orders', function (Blueprint $table) {
                 $table->unsignedBigInteger('user_id')->nullable()->index();
             });
@@ -28,7 +28,7 @@ return new class extends Migration
             );
         }
 
-        if (!Schema::hasTable('customer_addresses')) {
+        if (! Schema::hasTable('customer_addresses')) {
             Schema::create('customer_addresses', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -43,7 +43,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasTable('device_tokens')) {
+        if (! Schema::hasTable('device_tokens')) {
             Schema::create('device_tokens', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();

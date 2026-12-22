@@ -11,13 +11,14 @@ class PermissionController extends Controller
     public function index()
     {
         $permissions = Permission::get();
+
         return view('permission.index', compact('permissions'));
     }
 
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|unique:permissions,name,' . $request->edit_id,
+            'name' => 'required|unique:permissions,name,'.$request->edit_id,
         ]);
 
         if ($validator->fails()) {
@@ -28,13 +29,13 @@ class PermissionController extends Controller
             $permission = Permission::find($request->edit_id);
             $msg = [
                 'success' => 'Permission Updated Successfully',
-                'reload' => true
+                'reload' => true,
             ];
         } else {
-            $permission = new Permission();
+            $permission = new Permission;
             $msg = [
                 'success' => 'Permission Created Successfully',
-                'redirect' => route('permission.home')
+                'redirect' => route('permission.home'),
             ];
         }
 
@@ -51,11 +52,12 @@ class PermissionController extends Controller
             $permission->delete();
             $msg = [
                 'success' => 'Permission Deleted Successfully',
-                'reload' => route('permission.home')
+                'reload' => route('permission.home'),
             ];
         } else {
             $msg = ['error' => 'Permission Not Found'];
         }
+
         return response()->json($msg);
     }
 }

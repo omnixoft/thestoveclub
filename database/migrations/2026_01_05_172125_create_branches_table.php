@@ -11,17 +11,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-    Schema::create('branches', function (Blueprint $table) {
-    $table->id();
-    $table->uuid('restaurant_id');
-    $table->text('area_id');
-    $table->unsignedBigInteger('city_id');
+        Schema::create('branches', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('restaurant_id');
+            $table->text('area_id');
+            $table->unsignedBigInteger('city_id');
 
-    $table->string('name');
-    $table->string('location')->nullable();
-    $table->string('phone')->nullable();
-    $table->timestamps();
-});
+            $table->string('name');
+            $table->string('location')->nullable();
+            $table->string('phone')->nullable();
+            $table->timestamps();
+        });
     }
 
     /**

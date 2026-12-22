@@ -30,29 +30,28 @@ return new class extends Migration
             $table->unique(['name', 'guard_name']);
         });
 
-       Schema::create($tableNames['roles'], static function (Blueprint $table) use ($teams, $columnNames) {
-    $table->bigIncrements('id'); // role id
+        Schema::create($tableNames['roles'], static function (Blueprint $table) use ($teams, $columnNames) {
+            $table->bigIncrements('id'); // role id
 
-    if ($teams || config('permission.testing')) {
-        $table->unsignedBigInteger($columnNames['team_foreign_key'])->nullable();
-        $table->index($columnNames['team_foreign_key'], 'roles_team_foreign_key_index');
-    }
+            if ($teams || config('permission.testing')) {
+                $table->unsignedBigInteger($columnNames['team_foreign_key'])->nullable();
+                $table->index($columnNames['team_foreign_key'], 'roles_team_foreign_key_index');
+            }
 
-    $table->string('name');       // Role name
+            $table->string('name');       // Role name
 
-    // Condition column, using tinyInteger for 1=Super Admin, 2=Restaurant
-    $table->tinyInteger('condition_dashboards')->nullable();
+            // Condition column, using tinyInteger for 1=Super Admin, 2=Restaurant
+            $table->tinyInteger('condition_dashboards')->nullable();
 
-    $table->string('guard_name'); // Spatie guard_name
-    $table->timestamps();
+            $table->string('guard_name'); // Spatie guard_name
+            $table->timestamps();
 
-    if ($teams || config('permission.testing')) {
-        $table->unique([$columnNames['team_foreign_key'], 'name', 'guard_name']);
-    } else {
-        $table->unique(['name', 'guard_name']);
-    }
-});
-
+            if ($teams || config('permission.testing')) {
+                $table->unique([$columnNames['team_foreign_key'], 'name', 'guard_name']);
+            } else {
+                $table->unique(['name', 'guard_name']);
+            }
+        });
 
         Schema::create($tableNames['model_has_permissions'], static function (Blueprint $table) use ($tableNames, $columnNames, $pivotPermission, $teams) {
             $table->unsignedBigInteger($pivotPermission);

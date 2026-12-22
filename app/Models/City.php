@@ -6,10 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class City extends Model
 {
-    protected $fillable = ['name','country_code','status'];
+    protected $fillable = ['name', 'country_code', 'status'];
 
-    public function areas(){
+    public function areas()
+    {
         return $this->hasMany(Area::class);
     }
-    
 }

@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('branches', function (Blueprint $table) {
-            if (!Schema::hasColumn('branches', 'extra_delivery_fee')) {
+            if (! Schema::hasColumn('branches', 'extra_delivery_fee')) {
                 $table->integer('extra_delivery_fee')->default(0)->after('closing_time');
             }
         });

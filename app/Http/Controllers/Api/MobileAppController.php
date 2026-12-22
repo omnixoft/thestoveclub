@@ -23,7 +23,7 @@ class MobileAppController extends Controller
     public function restaurant(): JsonResponse
     {
         $restaurant = $this->activeRestaurant();
-        if (!$restaurant) {
+        if (! $restaurant) {
             return $this->fail('Restaurant not found', 404);
         }
 
@@ -33,7 +33,7 @@ class MobileAppController extends Controller
     public function home(): JsonResponse
     {
         $restaurant = $this->activeRestaurant();
-        if (!$restaurant) {
+        if (! $restaurant) {
             return $this->fail('Restaurant not found', 404);
         }
 
@@ -79,12 +79,12 @@ class MobileAppController extends Controller
             'banners' => $banners->map(fn ($b) => [
                 'id' => (int) $b->id,
                 'title' => '',
-                'image' => $this->imageUrl('restaurant/banners/' . $b->image),
+                'image' => $this->imageUrl('restaurant/banners/'.$b->image),
             ])->values(),
             'categories' => $categories->map(fn ($c) => [
                 'id' => (int) $c->id,
                 'name' => $c->name,
-                'image' => $c->image ? $this->imageUrl('restaurant/categories/' . $c->image) : null,
+                'image' => $c->image ? $this->imageUrl('restaurant/categories/'.$c->image) : null,
                 'sort_order' => (int) ($c->sort_order ?? 0),
             ])->values(),
             'products' => $products->map(fn ($p) => $this->formatProduct($p))->values(),
@@ -104,7 +104,7 @@ class MobileAppController extends Controller
     public function products(Request $request): JsonResponse
     {
         $restaurant = $this->activeRestaurant();
-        if (!$restaurant) {
+        if (! $restaurant) {
             return $this->fail('Restaurant not found', 404);
         }
 
@@ -117,7 +117,7 @@ class MobileAppController extends Controller
         }
 
         if ($request->filled('search')) {
-            $query->where('name', 'like', '%' . $request->search . '%');
+            $query->where('name', 'like', '%'.$request->search.'%');
         }
 
         $products = $query->orderBy('name')->get();
@@ -132,7 +132,7 @@ class MobileAppController extends Controller
             ->where('is_available', 1)
             ->first();
 
-        if (!$product) {
+        if (! $product) {
             return $this->fail('Product not found', 404);
         }
 
@@ -142,7 +142,7 @@ class MobileAppController extends Controller
     public function cities(): JsonResponse
     {
         $restaurant = $this->activeRestaurant();
-        if (!$restaurant) {
+        if (! $restaurant) {
             return $this->fail('Restaurant not found', 404);
         }
 
@@ -154,7 +154,7 @@ class MobileAppController extends Controller
     public function areas(int $cityId): JsonResponse
     {
         $restaurant = $this->activeRestaurant();
-        if (!$restaurant) {
+        if (! $restaurant) {
             return $this->fail('Restaurant not found', 404);
         }
 
@@ -178,7 +178,7 @@ class MobileAppController extends Controller
     public function deliveryFee(int $areaId): JsonResponse
     {
         $restaurant = $this->activeRestaurant();
-        if (!$restaurant) {
+        if (! $restaurant) {
             return $this->fail('Restaurant not found', 404);
         }
 
@@ -195,7 +195,7 @@ class MobileAppController extends Controller
     public function branches(): JsonResponse
     {
         $restaurant = $this->activeRestaurant();
-        if (!$restaurant) {
+        if (! $restaurant) {
             return $this->fail('Restaurant not found', 404);
         }
 
@@ -228,7 +228,7 @@ class MobileAppController extends Controller
             $items = $request->input('items', []);
             if (is_array($items)) {
                 foreach ($items as $i => $item) {
-                    if (!is_array($item)) {
+                    if (! is_array($item)) {
                         continue;
                     }
                     foreach (['variant', 'option', 'addons'] as $field) {
@@ -256,6 +256,7 @@ class MobileAppController extends Controller
 
             if ($response->getStatusCode() >= 400) {
                 $payload = $response->getData(true);
+
                 return response()->json([
                     'success' => false,
                     'message' => $payload['message'] ?? $payload['error'] ?? 'Order failed',
@@ -264,6 +265,7 @@ class MobileAppController extends Controller
             }
 
             $payload = $response->getData(true);
+
             return response()->json(array_merge(['success' => true], $payload));
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -282,8 +284,8 @@ class MobileAppController extends Controller
     public function areasCoords(): JsonResponse
     {
         try {
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('areas', 'latitude')
-                || !\Illuminate\Support\Facades\Schema::hasColumn('areas', 'longitude')) {
+            if (! \Illuminate\Support\Facades\Schema::hasColumn('areas', 'latitude')
+                || ! \Illuminate\Support\Facades\Schema::hasColumn('areas', 'longitude')) {
                 return $this->ok([]);
             }
 
@@ -317,7 +319,7 @@ class MobileAppController extends Controller
         }
 
         // Candidate rows by last digits, then exact normalized comparison.
-        $query->where('delivery_phone', 'like', '%' . substr($normalized, -10) . '%');
+        $query->where('delivery_phone', 'like', '%'.substr($normalized, -10).'%');
 
         $orders = $query->limit(100)->get([
             'unique_order_id',
@@ -358,7 +360,7 @@ class MobileAppController extends Controller
         $order = Order::with(['items', 'branch.restaurant', 'area.city'])
             ->where('unique_order_id', $orderId)
             ->first();
-        if (!$order) {
+        if (! $order) {
             return $this->fail('Order not found', 404);
         }
 
@@ -420,13 +422,14 @@ class MobileAppController extends Controller
 
     private function riderLocation(Order $order): ?array
     {
-        if ($order->order_status !== 'dispatched' || !$order->rider_id) {
+        if ($order->order_status !== 'dispatched' || ! $order->rider_id) {
             return null;
         }
         $rider = \App\Models\User::find($order->rider_id);
-        if (!$rider || $rider->last_latitude === null || $rider->last_longitude === null) {
+        if (! $rider || $rider->last_latitude === null || $rider->last_longitude === null) {
             return null;
         }
+
         return [
             'latitude' => (float) $rider->last_latitude,
             'longitude' => (float) $rider->last_longitude,
@@ -438,8 +441,9 @@ class MobileAppController extends Controller
     {
         $digits = preg_replace('/\D+/', '', (string) $phone);
         if (str_starts_with($digits, '92')) {
-            $digits = '0' . substr($digits, 2);
+            $digits = '0'.substr($digits, 2);
         }
+
         return $digits;
     }
 
@@ -458,7 +462,7 @@ class MobileAppController extends Controller
         return [
             'id' => $restaurant->id,
             'name' => $restaurant->name,
-            'logo' => $this->imageUrl('restaurant/logos/' . $restaurant->logo),
+            'logo' => $this->imageUrl('restaurant/logos/'.$restaurant->logo),
             'phone' => $restaurant->phone ?? '',
             'email' => $restaurant->email ?? '',
             'address' => $restaurant->address ?? '',
@@ -468,7 +472,7 @@ class MobileAppController extends Controller
             'closing_time' => $close,
             'opening_label' => $openLabel,
             'closing_label' => $closeLabel,
-            'hours_label' => ($openLabel && $closeLabel) ? ($openLabel . ' - ' . $closeLabel) : null,
+            'hours_label' => ($openLabel && $closeLabel) ? ($openLabel.' - '.$closeLabel) : null,
             'off_until' => $restaurant->off_until,
             'closed_from' => $restaurant->closed_from,
             'is_accepting_orders' => $this->validateRestaurantTiming($restaurant) === null,
@@ -482,11 +486,11 @@ class MobileAppController extends Controller
             return 'Restaurant is temporarily closed. Please try again later.';
         }
 
-        if (!empty($restaurant->off_until)) {
+        if (! empty($restaurant->off_until)) {
             try {
                 $until = \Carbon\Carbon::parse($restaurant->off_until)->startOfDay();
                 if (\Carbon\Carbon::now('Asia/Karachi')->startOfDay()->lte($until)) {
-                    return 'Restaurant is temporarily closed until ' . $until->format('d M Y') . '.';
+                    return 'Restaurant is temporarily closed until '.$until->format('d M Y').'.';
                 }
             } catch (\Throwable $e) {
                 // ignore parse errors
@@ -517,9 +521,10 @@ class MobileAppController extends Controller
             $canOrder = ($currentTime >= $openTime || $currentTime <= $closeTime);
         }
 
-        if (!$canOrder) {
+        if (! $canOrder) {
             $open = date('h:i A', strtotime($openTime));
             $close = date('h:i A', strtotime($closeTime));
+
             return "Orders are only available between $open and $close.";
         }
 
@@ -534,7 +539,7 @@ class MobileAppController extends Controller
             'description' => $product->description ?? '',
             'price' => (float) $product->price,
             'image' => $product->image
-                ? $this->imageUrl('restaurant_images/product/' . $product->image)
+                ? $this->imageUrl('restaurant_images/product/'.$product->image)
                 : null,
             'restaurant_id' => $product->restaurant_id,
             'category_id' => (int) $product->category_id,
@@ -553,14 +558,15 @@ class MobileAppController extends Controller
 
     private function normalizeVariants(mixed $variants): array
     {
-        if (!is_array($variants)) {
+        if (! is_array($variants)) {
             return [];
         }
 
         return array_values(array_map(function ($variant) {
-            if (!is_array($variant)) {
+            if (! is_array($variant)) {
                 return $variant;
             }
+
             return [
                 'name' => (string) ($variant['name'] ?? ''),
                 'price' => (float) ($variant['price'] ?? 0),
@@ -570,11 +576,11 @@ class MobileAppController extends Controller
 
     private function imageUrl(?string $relativePath): ?string
     {
-        if (!$relativePath || $relativePath === '/') {
+        if (! $relativePath || $relativePath === '/') {
             return null;
         }
 
-        return asset('public/' . ltrim($relativePath, '/'));
+        return asset('public/'.ltrim($relativePath, '/'));
     }
 
     private function ok(mixed $data): JsonResponse

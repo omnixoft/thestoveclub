@@ -1,21 +1,23 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use App\Models\City;
-use App\Models\Area;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\Auth;
+
 class CityController extends Controller
 {
     public function index()
     {
-                $authResId = Auth::user()->restaurant_id;
+        $authResId = Auth::user()->restaurant_id;
 
         // Sabhi cities dikhane ke liye
-        $cities = City::where('restaurant_id',$authResId)->get();
-        return view("restourent.city.index", compact('cities'));
+        $cities = City::where('restaurant_id', $authResId)->get();
+
+        return view('restourent.city.index', compact('cities'));
     }
 
     public function store(Request $request)
@@ -33,12 +35,11 @@ class CityController extends Controller
             return response()->json(['errors' => $validator->errors()]);
         }
 
-        if($request->filled('edit_id')){
-            $city = City::findOrFail($request->edit_id);
+        if ($request->filled('edit_id')) {
+            $city = City::where('restaurant_id', Auth::user()->restaurant_id)->findOrFail($request->edit_id);
             $msg = ['success' => 'City Updated Successfully', 'reload' => true];
-        }
-        else{
-            $city = new City();
+        } else {
+            $city = new City;
             $msg = ['success' => 'City Created Successfully', 'reload' => true];
         }
         $authResId = Auth::user()->restaurant_id;
@@ -52,50 +53,54 @@ class CityController extends Controller
 
     public function delete($id)
     {
-        $city = City::find($id);
+        $city = City::where('restaurant_id', Auth::user()->restaurant_id)->find($id);
         if ($city) {
             $city->delete();
+
             return response()->json(['success' => 'City Deleted Successfully', 'reload' => true]);
         }
+
         return response()->json(['error' => 'City Not Found']);
     }
 
+    public function getAreas($city_id)
+    {
+        // 'restaurantArea' relation ko eager load karein
+        $areas = \App\Models\Area::with('restaurantArea')
+            ->where('city_id', (int) $city_id)
+            ->get();
 
-public function getAreas($city_id) {
-    // 'restaurantArea' relation ko eager load karein
-    $areas = \App\Models\Area::with('restaurantArea')
-                ->where('city_id', (int)$city_id)
-                ->get();
-
-    if ($areas->isEmpty()) {
-        return response()->json([], 200);
-    }
-
-    return response()->json($areas);
-}
-public function getDeliveryFee($area_id, Request $request) {
-    $details = \App\Models\RestaurantArea::where('area_id', $area_id)->first();
-    $baseFee = (int) ($details?->delivery_fee ?? 0);
-    $extraFee = 0;
-    $isFar = false;
-
-    if ($request->filled('branch_id')) {
-        $branch = \App\Models\Branch::find($request->query('branch_id'));
-        $address = $request->query('address');
-        if ($branch && $branch->isAddressOrAreaFar($area_id, $address)) {
-            $isFar = true;
-            $areaExtra = (int) ($details?->extra_delivery_fee ?? 0);
-            $branchExtra = (int) ($branch->extra_delivery_fee ?? 0);
-            $extraFee = $areaExtra > 0 ? $areaExtra : $branchExtra;
+        if ($areas->isEmpty()) {
+            return response()->json([], 200);
         }
+
+        return response()->json($areas);
     }
 
-    return response()->json([
-        'status' => 'success',
-        'delivery_fee' => $baseFee + $extraFee,
-        'base_fee' => $baseFee,
-        'extra_fee' => $extraFee,
-        'is_far_branch' => $isFar,
-    ]);
-}
+    public function getDeliveryFee($area_id, Request $request)
+    {
+        $details = \App\Models\RestaurantArea::where('area_id', $area_id)->first();
+        $baseFee = (int) ($details?->delivery_fee ?? 0);
+        $extraFee = 0;
+        $isFar = false;
+
+        if ($request->filled('branch_id')) {
+            $branch = \App\Models\Branch::find($request->query('branch_id'));
+            $address = $request->query('address');
+            if ($branch && $branch->isAddressOrAreaFar($area_id, $address)) {
+                $isFar = true;
+                $areaExtra = (int) ($details?->extra_delivery_fee ?? 0);
+                $branchExtra = (int) ($branch->extra_delivery_fee ?? 0);
+                $extraFee = $areaExtra > 0 ? $areaExtra : $branchExtra;
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'delivery_fee' => $baseFee + $extraFee,
+            'base_fee' => $baseFee,
+            'extra_fee' => $extraFee,
+            'is_far_branch' => $isFar,
+        ]);
+    }
 }

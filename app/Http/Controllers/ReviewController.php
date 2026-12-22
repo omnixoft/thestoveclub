@@ -2,48 +2,46 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use \App\Models\OrderItem;
-use \App\Models\AbandonedCart;
+use App\Models\AbandonedCart;
+use App\Models\OrderItem;
 use Illuminate\Support\Facades\DB;
 
 class ReviewController extends Controller
 {
+    public function toggleVisibility($id)
+    {
+        $review = $this->ownReviews()->findOrFail($id);
+        $review->is_visible = ! $review->is_visible;
+        $review->save();
 
+        return response()->json(['status' => 'success', 'message' => 'Review visibility updated!']);
+    }
 
-public function toggleVisibility($id)
-{
-    $review = \App\Models\Review::findOrFail($id);
-    $review->is_visible = !$review->is_visible;
-    $review->save();
+    public function destroy($id)
+    {
+        $this->ownReviews()->findOrFail($id)->delete();
 
-    return response()->json(['status' => 'success', 'message' => 'Review visibility updated!']);
-}
+        return back()->with('success', 'Review deleted successfully!');
+    }
 
-public function destroy($id)
-{
-    \App\Models\Review::findOrFail($id)->delete();
-    return back()->with('success', 'Review deleted successfully!');
-}
     public function index()
-{
-    // Review -> Order -> Items (Nested Eager Loading)
-    $reviews = \App\Models\Review::with(['order.items'])
-                ->orderBy('created_at', 'desc')
-                ->paginate(10);
+    {
+        // Review -> Order -> Items (Nested Eager Loading)
+        $reviews = $this->ownReviews()->with(['order.items'])
+            ->orderBy('created_at', 'desc')
+            ->paginate(10);
 
-    return view('restourent.reviews.index', compact('reviews'));
-}
+        return view('restourent.reviews.index', compact('reviews'));
+    }
 
-
-public function topProducts()
-{
-    // Top 5 Products based on total quantity sold
- $topProducts = OrderItem::whereHas('order', function($query) {
-                $query->where('order_status', 'delivered'); // Make sure column name is correct
-            })
+    public function topProducts()
+    {
+        // Top 5 Products based on total quantity sold
+        $topProducts = OrderItem::whereHas('order', function ($query) {
+            $query->where('order_status', 'delivered')->visibleTo(auth()->user());
+        })
             ->select(
-                'item_name_snapshot', 
+                'item_name_snapshot',
                 DB::raw('SUM(quantity) as total_sold'),
                 DB::raw('SUM(total_price) as total_revenue')
             )
@@ -52,22 +50,21 @@ public function topProducts()
             ->take(5)
             ->get();
 
-    return view('restourent.reviews.topfiveproduct', compact('topProducts'));
-}
-
-
-
-public function showAbandonedCarts()
-{
-    // Carts ko fetch karein aur check karein ke data null na ho
-    $abandonedCarts = \App\Models\AbandonedCart::
-                        get();
-
-    // Agar data bilkul nahi hai toh khali collection bhejien (taake count error na de)
-    if (!$abandonedCarts) {
-        $abandonedCarts = collect();
+        return view('restourent.reviews.topfiveproduct', compact('topProducts'));
     }
 
-    return view('restourent.reviews.abandoned_carts', compact('abandonedCarts'));
-}
+    public function showAbandonedCarts()
+    {
+        $user = auth()->user();
+        $abandonedCarts = AbandonedCart::when(! $user->hasRole('super-admin'), fn ($q) => $q->where('restaurant_id', $user->restaurant_id))
+            ->latest()
+            ->get();
+
+        return view('restourent.reviews.abandoned_carts', compact('abandonedCarts'));
+    }
+
+    private function ownReviews()
+    {
+        return \App\Models\Review::whereHas('order', fn ($q) => $q->visibleTo(auth()->user()));
+    }
 }

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\RestaurantArea;
 use App\Models\Area;
+use App\Models\RestaurantArea;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -17,14 +17,14 @@ class RestaurantAreaController extends Controller
 
         // Sirf login restaurant ke areas aur unki details
         $restaurantAreas = RestaurantArea::with('area.city')
-                            ->where('restaurant_id', $authRestaurantId)
-                            ->get();
+            ->where('restaurant_id', $authRestaurantId)
+            ->get();
 
         // Dropdown ke liye saare areas (taake user select kar sake)
         $allAreas = Area::with('city')->orderBy('name', 'asc')->get();
         $branches = \App\Models\Branch::where('restaurant_id', $authRestaurantId)->get();
 
-        return view("restourent.restaurant_area.index", compact('restaurantAreas', 'allAreas', 'branches'));
+        return view('restourent.restaurant_area.index', compact('restaurantAreas', 'allAreas', 'branches'));
     }
 
     public function updateBranchExtraFee(Request $request)
@@ -38,6 +38,7 @@ class RestaurantAreaController extends Controller
         $branch->extra_delivery_fee = (int) $request->extra_delivery_fee;
         $branch->save();
         \App\Support\WebsiteCache::clearHomepage($authRestaurantId);
+
         return response()->json(['status' => 'success', 'message' => 'Far-branch extra delivery fee updated!']);
     }
 
@@ -46,7 +47,7 @@ class RestaurantAreaController extends Controller
         $authRestaurantId = Auth::user()->restaurant_id;
 
         $validator = Validator::make($request->all(), [
-            'area_id'      => [
+            'area_id' => [
                 'required',
                 // Unique check: Is restaurant ke liye yeh area pehle se add na ho
                 Rule::unique('restaurant_areas')->where(function ($query) use ($authRestaurantId) {
@@ -62,11 +63,11 @@ class RestaurantAreaController extends Controller
 
         if ($request->filled('edit_id')) {
             $resArea = RestaurantArea::where('id', $request->edit_id)
-                                    ->where('restaurant_id', $authRestaurantId)
-                                    ->firstOrFail();
+                ->where('restaurant_id', $authRestaurantId)
+                ->firstOrFail();
             $msg = ['success' => 'Delivery Area Updated', 'reload' => true];
         } else {
-            $resArea = new RestaurantArea();
+            $resArea = new RestaurantArea;
             $resArea->restaurant_id = $authRestaurantId;
             $msg = ['success' => 'Delivery Area Added', 'reload' => true];
         }
@@ -89,8 +90,10 @@ class RestaurantAreaController extends Controller
 
         if ($resArea) {
             $resArea->delete();
+
             return response()->json(['success' => 'Area Removed Successfully', 'reload' => true]);
         }
+
         return response()->json(['error' => 'Data Not Found']);
     }
 }

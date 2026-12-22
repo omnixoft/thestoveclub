@@ -15,8 +15,11 @@ class StaffOperationsTest extends TestCase
     use RefreshDatabase;
 
     private string $restaurantId;
+
     private int $branchId;
+
     private int $productId;
+
     private array $users = [];
 
     protected function setUp(): void
@@ -57,7 +60,7 @@ class StaffOperationsTest extends TestCase
 
         foreach (['branch', 'branch-cashier', 'branch-kitchen', 'waiter', 'rider'] as $role) {
             $user = User::create([
-                'name' => ucfirst($role), 'email' => $role . '@example.com',
+                'name' => ucfirst($role), 'email' => $role.'@example.com',
                 'password' => 'password123', 'status' => 'active',
             ]);
             $user->forceFill([

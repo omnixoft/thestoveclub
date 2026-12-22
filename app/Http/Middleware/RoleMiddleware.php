@@ -13,18 +13,17 @@ class RoleMiddleware
      *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
      */
-public function handle(Request $request, Closure $next, $role): Response
-{
-    if (! $request->user()) {
-        return redirect()->route('login');
+    public function handle(Request $request, Closure $next, $role): Response
+    {
+        if (! $request->user()) {
+            return redirect()->route('login');
+        }
+
+        if ($request->user()->hasRole($role)) {
+            return $next($request);
+        }
+
+        // ✅ clear redirect
+        abort(403, 'Unauthorized access');
     }
-
-    if ($request->user()->hasRole($role)) {
-        return $next($request);
-    }
-
-    // ✅ clear redirect
-    abort(403, 'Unauthorized access');
-}
-
 }

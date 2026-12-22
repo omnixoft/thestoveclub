@@ -49,7 +49,7 @@ class MetaConversionsApi
         $pixelId = config('services.facebook.pixel_id');
         $accessToken = config('services.facebook.access_token');
 
-        if (!$pixelId || !$accessToken) {
+        if (! $pixelId || ! $accessToken) {
             Log::warning('Meta Conversions API is not configured.', [
                 'event_name' => $eventName,
                 'event_id' => $eventId,
@@ -89,7 +89,7 @@ class MetaConversionsApi
             return false;
         }
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             Log::error('Meta Conversions API rejected an event.', [
                 'event_name' => $eventName,
                 'event_id' => $eventId,

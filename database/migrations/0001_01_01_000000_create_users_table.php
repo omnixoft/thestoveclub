@@ -11,22 +11,22 @@ return new class extends Migration
      */
     public function up(): void
     {
-      Schema::create('users', function (Blueprint $table) {
-    $table->id();
-    $table->string('name');
-    $table->string('email')->unique();
-    $table->string('cnic')->unique()->nullable();
-    $table->string('city')->nullable();
-    $table->string('contact')->nullable();
-    $table->string('restaurant_id')->nullable(); 
-    $table->timestamp('email_verified_at')->nullable();
-    $table->string('password');
-    $table->text('status')->nullable();
-    $table->unsignedBigInteger('branch_id')->nullable(); // Sirf column
-    $table->boolean('is_online')->default(false);
-    $table->rememberToken();
-    $table->timestamps();
-});
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->string('cnic')->unique()->nullable();
+            $table->string('city')->nullable();
+            $table->string('contact')->nullable();
+            $table->string('restaurant_id')->nullable();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->text('status')->nullable();
+            $table->unsignedBigInteger('branch_id')->nullable(); // Sirf column
+            $table->boolean('is_online')->default(false);
+            $table->rememberToken();
+            $table->timestamps();
+        });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();

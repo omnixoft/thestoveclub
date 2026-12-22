@@ -11,13 +11,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-      Schema::create('product_addons', function (Blueprint $table) {
-    $table->id();
-    $table->unsignedBigInteger('product_id');
-    $table->string('name');
-    $table->decimal('price', 8, 2)->default(0);
-    $table->timestamps();
-});
+        Schema::create('product_addons', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('product_id');
+            $table->string('name');
+            $table->decimal('price', 8, 2)->default(0);
+            $table->timestamps();
+        });
     }
 
     /**

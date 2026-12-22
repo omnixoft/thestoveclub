@@ -11,15 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-    Schema::create('restaurant_areas', function (Blueprint $table) {
-    $table->id();
-    $table->uuid('restaurant_id');
-    $table->unsignedBigInteger('area_id');
-    $table->integer('delivery_fee')->default(0);
-    $table->string('duration')->nullable();
-    $table->unique(['restaurant_id', 'area_id']);
-    $table->timestamps();
-});
+        Schema::create('restaurant_areas', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('restaurant_id');
+            $table->unsignedBigInteger('area_id');
+            $table->integer('delivery_fee')->default(0);
+            $table->string('duration')->nullable();
+            $table->unique(['restaurant_id', 'area_id']);
+            $table->timestamps();
+        });
     }
 
     /**

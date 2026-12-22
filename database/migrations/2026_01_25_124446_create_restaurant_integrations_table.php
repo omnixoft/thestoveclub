@@ -11,16 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-       // Database migration for Integration Settings
-    Schema::create('restaurant_integrations', function (Blueprint $table) {
-        $table->id();
-       $table->uuid('restaurant_id');
-        $table->string('stripe_key')->nullable();
-        $table->string('stripe_secret')->nullable();
-        $table->string('paypal_client_id')->nullable();
-        $table->string('fb_pixel_id')->nullable();
-        $table->timestamps();
-    });
+        // Database migration for Integration Settings
+        Schema::create('restaurant_integrations', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('restaurant_id');
+            $table->string('stripe_key')->nullable();
+            $table->string('stripe_secret')->nullable();
+            $table->string('paypal_client_id')->nullable();
+            $table->string('fb_pixel_id')->nullable();
+            $table->timestamps();
+        });
     }
 
     /**

@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('order_items', function (Blueprint $table) {
-            if (!Schema::hasColumn('order_items', 'instructions')) {
+            if (! Schema::hasColumn('order_items', 'instructions')) {
                 $table->text('instructions')->nullable()->after('addons');
             }
         });

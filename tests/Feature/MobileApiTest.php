@@ -13,8 +13,11 @@ class MobileApiTest extends TestCase
     use RefreshDatabase;
 
     private string $restaurantId;
+
     private int $productId;
+
     private int $areaId;
+
     private int $branchId;
 
     protected function setUp(): void

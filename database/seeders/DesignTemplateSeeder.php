@@ -58,10 +58,10 @@ class DesignTemplateSeeder extends Seeder
                 'restaurant_id' => $restaurant->id,
             ]
         );
-        if (!$resAdmin->restaurant_id) {
+        if (! $resAdmin->restaurant_id) {
             $resAdmin->update(['restaurant_id' => $restaurant->id]);
         }
-        if (!$resAdmin->hasRole('Restaurant')) {
+        if (! $resAdmin->hasRole('Restaurant')) {
             $resAdmin->assignRole($resRole);
         }
 

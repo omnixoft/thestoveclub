@@ -53,7 +53,7 @@ class AuthController extends Controller
             ]);
         }
 
-        if (!$user || !Hash::check($data['password'], $user->password)) {
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
             ]);
@@ -77,7 +77,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
-            'email' => ['sometimes', 'email', 'max:190', 'unique:users,email,' . $user->id],
+            'email' => ['sometimes', 'email', 'max:190', 'unique:users,email,'.$user->id],
         ]);
 
         if (isset($data['email'])) {
@@ -104,7 +104,7 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'token' => $user->createToken($deviceName, $user->getRoleNames()->map(fn ($r) => 'role:' . $r)->all())->plainTextToken,
+                'token' => $user->createToken($deviceName, $user->getRoleNames()->map(fn ($r) => 'role:'.$r)->all())->plainTextToken,
                 'token_type' => 'Bearer',
                 'user' => $this->formatUser($user),
             ],

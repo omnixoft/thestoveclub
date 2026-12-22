@@ -1,23 +1,12 @@
 name: Deploy The Stove Club to Hostinger
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch: # manual only; the server updates itself with git pull
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-
-      - name: Install PHP dependencies
-        run: |
-          mkdir -p bootstrap/cache # not tracked in git, composer needs it
-          composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
 
       - name: Sync files via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -29,10 +18,12 @@ jobs:
           timeout: 120000 # default 30s timed out connecting to Hostinger
           log-level: minimal
           server-dir: ./
+          # vendor/ is installed on the server: run composer install there when composer.lock changes
           exclude: |
             **/.git*
             **/.git*/**
             **/node_modules/**
+            **/vendor/**
             .env
             storage/**
             public/storage/**

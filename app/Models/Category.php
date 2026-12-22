@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo; // <--- Add this
-use App\Models\Restaurant;
 
 class Category extends Model
 {
@@ -30,9 +29,8 @@ class Category extends Model
         return $this->belongsTo(Restaurant::class, 'restaurant_id');
     }
 
-     public function subcategory()
-{
-    return $this->belongsTo(Subcategory::class, 'subcategory_id');
-}
-
+    public function subcategory()
+    {
+        return $this->belongsTo(Subcategory::class, 'subcategory_id');
+    }
 }

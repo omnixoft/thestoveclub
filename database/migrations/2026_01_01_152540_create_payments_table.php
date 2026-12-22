@@ -12,16 +12,16 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('payments', function (Blueprint $table) {
-                $table->id();
-                $table->unsignedBigInteger('order_id')->nullable()->constrained()->nullOnDelete();
-                 $table->uuid('restaurant_id');
-                $table->unsignedBigInteger('branch_id')->constrained()->cascadeOnDelete();
-                $table->decimal('amount',10,2);
-                $table->string('method');
-                $table->string('transaction_id')->nullable();
-                $table->enum('status',['success','failed','pending'])->default('pending');
-                $table->timestamps();
-            });
+            $table->id();
+            $table->unsignedBigInteger('order_id')->nullable()->constrained()->nullOnDelete();
+            $table->uuid('restaurant_id');
+            $table->unsignedBigInteger('branch_id')->constrained()->cascadeOnDelete();
+            $table->decimal('amount', 10, 2);
+            $table->string('method');
+            $table->string('transaction_id')->nullable();
+            $table->enum('status', ['success', 'failed', 'pending'])->default('pending');
+            $table->timestamps();
+        });
     }
 
     /**

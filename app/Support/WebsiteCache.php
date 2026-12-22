@@ -8,7 +8,7 @@ class WebsiteCache
 {
     public static function homepageKey(string $restaurantId): string
     {
-        return 'website.home.' . $restaurantId;
+        return 'website.home.'.$restaurantId;
     }
 
     public static function clearHomepage(?string $restaurantId): void

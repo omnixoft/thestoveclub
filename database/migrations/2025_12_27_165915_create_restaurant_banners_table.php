@@ -11,12 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-    Schema::create('restaurant_banners', function (Blueprint $table) {
-    $table->id();
-    $table->uuid('restaurant_id');
-    $table->text('image');
-    $table->timestamps();
-});
+        Schema::create('restaurant_banners', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('restaurant_id');
+            $table->text('image');
+            $table->timestamps();
+        });
     }
 
     /**

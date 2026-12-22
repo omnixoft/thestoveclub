@@ -11,18 +11,18 @@ return new class extends Migration
      */
     public function up(): void
     {
-    
-          Schema::create('order_items', function (Blueprint $table) {
-    $table->id();
-    $table->unsignedBigInteger('order_id');
-    $table->unsignedBigInteger('product_id');
-    $table->string('item_name_snapshot');
-    $table->decimal('price_snapshot', 10, 2);
-    $table->integer('quantity');
-    $table->json('addons')->nullable();
-    $table->decimal('total_price', 10, 2);
-    $table->timestamps();
-});
+
+        Schema::create('order_items', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->unsignedBigInteger('product_id');
+            $table->string('item_name_snapshot');
+            $table->decimal('price_snapshot', 10, 2);
+            $table->integer('quantity');
+            $table->json('addons')->nullable();
+            $table->decimal('total_price', 10, 2);
+            $table->timestamps();
+        });
     }
 
     /**

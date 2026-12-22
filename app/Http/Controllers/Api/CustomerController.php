@@ -27,7 +27,7 @@ class CustomerController extends Controller
         $data = $this->validateAddress($request);
         $user = $request->user();
 
-        if (!empty($data['is_default']) || $user->addresses()->count() === 0) {
+        if (! empty($data['is_default']) || $user->addresses()->count() === 0) {
             $user->addresses()->update(['is_default' => false]);
             $data['is_default'] = true;
         }
@@ -43,7 +43,7 @@ class CustomerController extends Controller
 
         $data = $this->validateAddress($request, partial: true);
 
-        if (!empty($data['is_default'])) {
+        if (! empty($data['is_default'])) {
             $request->user()->addresses()->whereKeyNot($address->id)
                 ->update(['is_default' => false]);
         }

@@ -2,37 +2,38 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
-use App\Models\Restaurant;
+
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable, HasRoles;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
     /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
      */
-
     public function restaurant()
     {
         return $this->belongsTo(Restaurant::class);
     }
-public function rider()
-{
-    return $this->hasOne(Rider::class);
-}
-public function waiter()
-{
-    return $this->hasOne(Waiter::class);
-}
-public function cashier()
+
+    public function rider()
+    {
+        return $this->hasOne(Rider::class);
+    }
+
+    public function waiter()
+    {
+        return $this->hasOne(Waiter::class);
+    }
+
+    public function cashier()
     {
         return $this->hasOne(Cashier::class, 'user_id');
     }
@@ -43,6 +44,8 @@ public function cashier()
         'phone',
         'status',
         'password',
+        'restaurant_id',
+        'branch_id',
     ];
 
     /**
@@ -60,26 +63,25 @@ public function cashier()
      *
      * @return array<string, string>
      */
-        protected function casts(): array
-        {
-            return [
-                'email_verified_at' => 'datetime',
-                'password' => 'hashed',
-            ];
-        }
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
 
-
-        public function addresses()
+    public function addresses()
     {
         return $this->hasMany(CustomerAddress::class);
     }
 
-        public function deviceTokens()
+    public function deviceTokens()
     {
         return $this->hasMany(DeviceToken::class);
     }
 
-        public function branch()
+    public function branch()
     {
         return $this->belongsTo(Branch::class);
     }

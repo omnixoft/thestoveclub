@@ -27,7 +27,7 @@ class StaffAttendanceController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $today = now()->toDateString();
+        $today = now('Asia/Karachi')->toDateString();
         $existing = StaffAttendance::where('user_id', $user->id)
             ->whereDate('attendance_date', $today)
             ->first();
@@ -38,7 +38,7 @@ class StaffAttendanceController extends Controller
 
         $status = 'present';
         if ($user->shift_start_time) {
-            $shiftStart = Carbon::parse($today . ' ' . $user->shift_start_time);
+            $shiftStart = Carbon::parse($today.' '.$user->shift_start_time, 'Asia/Karachi');
             if (now()->greaterThan($shiftStart->copy()->addMinutes(15))) {
                 $status = 'late';
             }
@@ -78,7 +78,7 @@ class StaffAttendanceController extends Controller
             ->whereDate('attendance_date', now()->toDateString())
             ->first();
 
-        if (!$attendance || !$attendance->check_in_at) {
+        if (! $attendance || ! $attendance->check_in_at) {
             return $this->fail('You have not checked in today.', 422);
         }
         if ($attendance->check_out_at) {
@@ -208,7 +208,7 @@ class StaffAttendanceController extends Controller
         ]);
 
         $attendance = $this->scopeBranchQuery(StaffAttendance::query(), $user)->find($id);
-        if (!$attendance) {
+        if (! $attendance) {
             return $this->fail('Attendance record not found', 404);
         }
 
@@ -234,6 +234,7 @@ class StaffAttendanceController extends Controller
             if ($r->check_in_at && $r->check_out_at) {
                 return $r->check_in_at->diffInMinutes($r->check_out_at);
             }
+
             return 0;
         });
         $totalHours = round($totalMinutes / 60, 2);

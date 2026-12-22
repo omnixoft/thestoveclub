@@ -8,14 +8,6 @@ use Illuminate\Http\Request;
 class ProductAddonController extends Controller
 {
     /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
-
-    /**
      * Show the form for creating a new resource.
      */
     public function create()
@@ -32,33 +24,9 @@ class ProductAddonController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     */
-    public function show(ProductAddon $productAddon)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(ProductAddon $productAddon)
-    {
-        //
-    }
-
-    /**
      * Update the specified resource in storage.
      */
     public function update(Request $request, ProductAddon $productAddon)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(ProductAddon $productAddon)
     {
         //
     }

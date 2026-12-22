@@ -9,13 +9,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('branches', function (Blueprint $table) {
-            if (!Schema::hasColumn('branches', 'printer_setup_done')) {
+            if (! Schema::hasColumn('branches', 'printer_setup_done')) {
                 $table->boolean('printer_setup_done')->default(false)->after('phone');
             }
-            if (!Schema::hasColumn('branches', 'paper_width')) {
+            if (! Schema::hasColumn('branches', 'paper_width')) {
                 $table->string('paper_width', 10)->default('80mm')->after('printer_setup_done');
             }
-            if (!Schema::hasColumn('branches', 'printer_name')) {
+            if (! Schema::hasColumn('branches', 'printer_name')) {
                 $table->string('printer_name', 120)->nullable()->after('paper_width');
             }
         });

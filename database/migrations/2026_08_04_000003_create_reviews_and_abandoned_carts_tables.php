@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (!Schema::hasTable('reviews')) {
+        if (! Schema::hasTable('reviews')) {
             Schema::create('reviews', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('order_id')->nullable();
@@ -21,7 +21,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasTable('abandoned_carts')) {
+        if (! Schema::hasTable('abandoned_carts')) {
             Schema::create('abandoned_carts', function (Blueprint $table) {
                 $table->id();
                 $table->char('restaurant_id', 36)->nullable();

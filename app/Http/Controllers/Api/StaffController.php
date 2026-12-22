@@ -48,8 +48,6 @@ class StaffController extends Controller
         ],
     ];
 
-    private const MANAGER_ROLES = ['super-admin', 'Restaurant', 'branch'];
-
     public function me(Request $request): JsonResponse
     {
         $user = $this->staffUser($request);
@@ -158,7 +156,7 @@ class StaffController extends Controller
 
         $order = $this->scopedOrders($user)->with(['items', 'branch', 'table', 'area.city'])
             ->find($id);
-        if (!$order) {
+        if (! $order) {
             return $this->fail('Order not found', 404);
         }
 
@@ -178,11 +176,11 @@ class StaffController extends Controller
         ]);
 
         $order = $this->scopedOrders($user)->find($id);
-        if (!$order) {
+        if (! $order) {
             return $this->fail('Order not found', 404);
         }
 
-        if (!$this->canTransition($user, $order->order_status, $data['status'])) {
+        if (! $this->canTransition($user, $order->order_status, $data['status'])) {
             return $this->fail(
                 "Your role cannot move an order from {$order->order_status} to {$data['status']}.",
                 403
@@ -204,12 +202,12 @@ class StaffController extends Controller
         $data = $request->validate(['rider_id' => ['required', 'integer', 'exists:users,id']]);
 
         $order = $this->scopedOrders($user)->find($id);
-        if (!$order) {
+        if (! $order) {
             return $this->fail('Order not found', 404);
         }
 
         $rider = User::role('rider', 'web')->find($data['rider_id']);
-        if (!$rider || ($user->branch_id && $rider->branch_id && $rider->branch_id !== $user->branch_id)) {
+        if (! $rider || ($user->branch_id && $rider->branch_id && $rider->branch_id !== $user->branch_id)) {
             return $this->fail('Rider not found in your branch', 422);
         }
 
@@ -224,7 +222,7 @@ class StaffController extends Controller
                     ->whereNotNull('check_in_at')
                     ->whereNull('check_out_at')
                     ->exists();
-                if (!$riderCheckedIn) {
+                if (! $riderCheckedIn) {
                     return $this->fail('Selected rider is not checked in today', 422);
                 }
 
@@ -361,7 +359,7 @@ class StaffController extends Controller
         $table = Table::query()
             ->when($user->branch_id, fn ($q) => $q->where('branch_id', $user->branch_id))
             ->find($id);
-        if (!$table) {
+        if (! $table) {
             return $this->fail('Table not found', 404);
         }
 
@@ -401,7 +399,7 @@ class StaffController extends Controller
                 'name' => $p->name,
                 'description' => $p->description,
                 'price' => (float) $p->price,
-                'image' => $p->image ? asset('public/restaurant_images/product/' . $p->image) : null,
+                'image' => $p->image ? asset('public/restaurant_images/product/'.$p->image) : null,
                 'category_id' => $p->category_id,
                 'is_available' => (bool) $p->is_available,
                 'variants' => is_array($p->variants) ? array_values($p->variants) : [],
@@ -424,7 +422,7 @@ class StaffController extends Controller
 
         $restaurantId = $user->restaurant_id ?? Branch::find($user->branch_id)?->restaurant_id;
         $product = Product::where('restaurant_id', $restaurantId)->find($id);
-        if (!$product) {
+        if (! $product) {
             return $this->fail('Product not found', 404);
         }
 
@@ -453,7 +451,7 @@ class StaffController extends Controller
 
         $branch = Branch::find($user->branch_id);
         $restaurantId = $user->restaurant_id ?? $branch?->restaurant_id;
-        if (!$branch || !$restaurantId) {
+        if (! $branch || ! $restaurantId) {
             return $this->fail('Your account is not linked to a branch', 422);
         }
 
@@ -490,7 +488,7 @@ class StaffController extends Controller
             ])->save();
             $this->recordHistory($order, 'pending', 'accepted', $user, 'Staff order created');
 
-            if (!empty($data['table_id'])) {
+            if (! empty($data['table_id'])) {
                 Table::whereKey($data['table_id'])->update([
                     'status' => 'occupied',
                     'waiter_id' => $user->id,
@@ -515,7 +513,7 @@ class StaffController extends Controller
         ]);
 
         $order = $this->scopedOrders($user)->find($id);
-        if (!$order) {
+        if (! $order) {
             return $this->fail('Order not found', 404);
         }
 
@@ -555,7 +553,7 @@ class StaffController extends Controller
         $branch = Branch::query()
             ->when($user->restaurant_id, fn ($q) => $q->where('restaurant_id', $user->restaurant_id))
             ->find($data['branch_id'] ?? $user->branch_id);
-        if (!$branch) {
+        if (! $branch) {
             return $this->fail('Branch not found', 404);
         }
 
@@ -606,13 +604,14 @@ class StaffController extends Controller
         if ($user->hasAnyRole(self::MANAGER_ROLES, 'web')) {
             $flow = ['pending', 'accepted', 'preparing', 'ready', 'dispatched', 'delivered'];
             if ($to === 'cancelled') {
-                return !in_array($from, ['delivered', 'served', 'cancelled'], true);
+                return ! in_array($from, ['delivered', 'served', 'cancelled'], true);
             }
             if ($to === 'served') {
                 return $from === 'ready';
             }
             $fromIndex = array_search($from, $flow, true);
             $toIndex = array_search($to, $flow, true);
+
             return $fromIndex !== false && $toIndex !== false && $toIndex > $fromIndex;
         }
 
@@ -621,6 +620,7 @@ class StaffController extends Controller
                 return true;
             }
         }
+
         return false;
     }
 
@@ -662,13 +662,13 @@ class StaffController extends Controller
 
     private function deductRecipesForOrder(Order $order, User $user): void
     {
-        if (!Schema::hasTable('product_recipes') || !Schema::hasTable('inventory_items')) {
+        if (! Schema::hasTable('product_recipes') || ! Schema::hasTable('inventory_items')) {
             return;
         }
 
         $order->loadMissing('items');
         foreach ($order->items as $orderItem) {
-            if (!$orderItem->product_id) {
+            if (! $orderItem->product_id) {
                 continue;
             }
             $recipes = ProductRecipe::where('product_id', $orderItem->product_id)
@@ -684,7 +684,7 @@ class StaffController extends Controller
                 $item = InventoryItem::whereKey($recipe->inventory_item_id)
                     ->when($order->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $order->branch_id)->orWhereNull('branch_id')))
                     ->first();
-                if (!$item) {
+                if (! $item) {
                     continue;
                 }
 
@@ -770,7 +770,7 @@ class StaffController extends Controller
 
     private function recordHistory(Order $order, ?string $from, string $to, User $user, ?string $note): void
     {
-        if (!Schema::hasTable('order_status_histories')) {
+        if (! Schema::hasTable('order_status_histories')) {
             return;
         }
         DB::table('order_status_histories')->insert([
@@ -807,6 +807,7 @@ class StaffController extends Controller
         if ($user->hasRole('branch-cashier', 'web')) {
             $caps = array_merge($caps, ['accept_orders', 'collect_payment', 'create_order', 'view_sales', 'view_present_now']);
         }
+
         return array_values(array_unique($caps));
     }
 

@@ -5,37 +5,38 @@ namespace App\Http\Controllers;
 use App\Models\Area;
 use App\Models\City;
 use Illuminate\Http\Request;
-
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class AreaController extends Controller
 {
-    public function getAllAreasCoords() {
-    // Sirf wahi areas dein jin ke pas lat/lng maujood ho
-    return Area::whereNotNull('latitude')->whereNotNull('longitude')->get(['id', 'name', 'city_id', 'latitude', 'longitude']);
-}
+    public function getAllAreasCoords()
+    {
+        // Sirf wahi areas dein jin ke pas lat/lng maujood ho
+        return Area::whereNotNull('latitude')->whereNotNull('longitude')->get(['id', 'name', 'city_id', 'latitude', 'longitude']);
+    }
+
     public function index()
     {
         $authResId = Auth::user()->restaurant_id;
 
-// Sirf login restaurant ki cities
-$cities = City::where('restaurant_id', $authResId)->get();
+        // Sirf login restaurant ki cities
+        $cities = City::where('restaurant_id', $authResId)->get();
 
-// Sirf login restaurant ke areas + city relationship
-$areas = Area::with('city')
+        // Sirf login restaurant ke areas + city relationship
+        $areas = Area::with('city')
             ->where('restaurant_id', $authResId)
             ->get();
 
-        return view("restourent.area.index", compact('areas', 'cities'));
+        return view('restourent.area.index', compact('areas', 'cities'));
     }
 
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'city_id' => 'required|exists:cities,id',
-            'name'    => [
+            'name' => [
                 'required',
                 'string',
                 'max:255',
@@ -50,18 +51,17 @@ $areas = Area::with('city')
             return response()->json(['errors' => $validator->errors()]);
         }
 
-        if($request->filled('edit_id')){
-            $area = Area::findOrFail($request->edit_id);
+        if ($request->filled('edit_id')) {
+            $area = Area::where('restaurant_id', Auth::user()->restaurant_id)->findOrFail($request->edit_id);
             $msg = ['success' => 'Area Updated Successfully', 'reload' => true];
-        }
-        else{
-            $area = new Area();
+        } else {
+            $area = new Area;
             $msg = ['success' => 'Area Created Successfully', 'reload' => true];
         }
         $authResId = Auth::user()->restaurant_id;
         $area->city_id = $request->city_id;
         $area->name = $request->name;
-           $area->latitude =$request->latitude;
+        $area->latitude = $request->latitude;
         $area->longitude = $request->longitude;
         $area->restaurant_id = $authResId;
         $area->save();
@@ -71,13 +71,13 @@ $areas = Area::with('city')
 
     public function delete($id)
     {
-        $area = Area::find($id);
+        $area = Area::where('restaurant_id', Auth::user()->restaurant_id)->find($id);
         if ($area) {
             $area->delete();
+
             return response()->json(['success' => 'Area Deleted Successfully', 'reload' => true]);
         }
+
         return response()->json(['error' => 'Area Not Found']);
     }
-    
-    
 }
