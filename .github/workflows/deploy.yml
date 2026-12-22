@@ -1,24 +1,31 @@
-      - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+name: Deploy The Stove Club to Hostinger
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build CSS and JS
+        run: npm ci && npm run build
+      - name: Sync files via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          timeout: 600000
-          log-level: minimal
           server-dir: ./
           exclude: |
             **/.git*
             **/.git*/**
             **/node_modules/**
+            **/vendor/**
             .env
-            .env.*
             storage/**
-            tests/**
-            design-templates/**
-            Users/**
-            php
-            vendor/**/tests/**
-            vendor/**/Tests/**
-            vendor/**/docs/**
-            vendor/**/*.md
+            public/storage/**
