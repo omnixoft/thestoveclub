@@ -26,6 +26,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.38.x'
           channel: 'stable'
           cache: true
 
@@ -45,7 +46,7 @@ jobs:
           flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build debug APK
-        run: flutter build apk --debug --android-skip-build-dependency-validation
+        run: flutter build apk --debug
 
       - name: Upload Staff APK artifact
         uses: actions/upload-artifact@v4
@@ -69,6 +70,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.38.x'
           channel: 'stable'
           cache: true
 
@@ -78,7 +80,7 @@ jobs:
           flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build debug APK
-        run: flutter build apk --debug --android-skip-build-dependency-validation
+        run: flutter build apk --debug
 
       - name: Upload Customer APK artifact
         uses: actions/upload-artifact@v4
