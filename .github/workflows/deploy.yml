@@ -1,4 +1,4 @@
-name: Deploy to FTP
+name: Deploy to The Stove Club
 
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
 
       - name: Install PHP dependencies
         run: |
-          mkdir -p bootstrap/cache # not tracked in git, composer needs it
+          mkdir -p bootstrap/cache
           composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
 
       - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -31,12 +31,18 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps
-          server-dir: ./ # the FTP account already lands in public_html/restuarant
-          # .env and storage/ live on the server and are never uploaded.
+          security: loose
+          timeout: 600000
+          log-level: minimal
+          server-dir: ./
           exclude: |
             **/.git*
             **/.git*/**
             **/node_modules/**
+            **/vendor/**/tests/**
+            **/vendor/**/Tests/**
+            **/vendor/**/docs/**
+            **/vendor/**/*.md
             .env
             .env.*
             storage/**
