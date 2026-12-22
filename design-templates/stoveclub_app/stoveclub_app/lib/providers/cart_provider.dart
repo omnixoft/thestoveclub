@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
+import '../services/api_service.dart';
 
 enum OrderType { delivery, pickup }
 
@@ -20,8 +24,9 @@ class CartProvider extends ChangeNotifier {
   double get grandTotal =>
       subtotal + (orderType == OrderType.delivery ? deliveryFee : 0);
 
-  bool get hasLocation =>
-      orderType == OrderType.delivery ? selectedArea != null : selectedBranch != null;
+  bool get hasLocation => orderType == OrderType.delivery
+      ? selectedArea != null
+      : selectedBranch != null;
 
   String get locationLabel {
     if (orderType == OrderType.pickup && selectedBranch != null) {
@@ -46,6 +51,7 @@ class CartProvider extends ChangeNotifier {
     } else {
       _items[key] = item;
     }
+    _persistAndSync();
     notifyListeners();
   }
 
@@ -55,17 +61,65 @@ class CartProvider extends ChangeNotifier {
     } else if (_items.containsKey(key)) {
       _items[key]!.quantity = qty;
     }
+    _persistAndSync();
     notifyListeners();
   }
 
   void removeItem(String key) {
     _items.remove(key);
+    _persistAndSync();
     notifyListeners();
   }
 
   void clear() {
     _items.clear();
+    _persistAndSync();
     notifyListeners();
+  }
+
+  Future<void> loadSavedCart() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('saved_cart');
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      _items.clear();
+      for (final entry in decoded.whereType<Map>()) {
+        final item = CartItem.fromJson(Map<String, dynamic>.from(entry));
+        _items[item.cartKey] = item;
+      }
+      restaurantId = prefs.getString('saved_cart_restaurant_id');
+      notifyListeners();
+    } catch (_) {
+      // Corrupt saved cart should never block app startup.
+    }
+  }
+
+  void _persistAndSync() {
+    unawaited(_persistAndSyncAsync());
+  }
+
+  Future<void> _persistAndSyncAsync() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'saved_cart',
+        jsonEncode(_items.values.map((e) => e.toJson()).toList()),
+      );
+      if (restaurantId != null) {
+        await prefs.setString('saved_cart_restaurant_id', restaurantId!);
+      }
+      var sessionId = prefs.getString('cart_session_id');
+      if (sessionId == null) {
+        sessionId = 'app-${DateTime.now().microsecondsSinceEpoch}';
+        await prefs.setString('cart_session_id', sessionId);
+      }
+      await ApiService().syncAbandonedCart(
+        sessionId,
+        _items.values.map((e) => e.toOrderJson()).toList(),
+      );
+    } catch (_) {}
   }
 
   void setCity(City? city) {
