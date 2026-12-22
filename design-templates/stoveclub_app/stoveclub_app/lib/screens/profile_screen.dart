@@ -8,6 +8,8 @@ import '../widgets/location_sheet.dart';
 import '../services/api_service.dart';
 import 'auth_screen.dart';
 import 'profile_setup_screen.dart';
+import 'reviews_screen.dart';
+import 'saved_addresses_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -105,12 +107,23 @@ class ProfileScreen extends StatelessWidget {
           ),
           _tile(
             icon: Icons.home_outlined,
-            title: 'Saved Address',
-            subtitle: profile.address.isEmpty ? 'Not set' : profile.address,
+            title: 'Saved Addresses',
+            subtitle: profile.address.isEmpty ? 'Manage delivery addresses' : profile.address,
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => const ProfileSetupScreen(editable: true),
+                builder: (_) => const SavedAddressesScreen(),
+              ),
+            ),
+          ),
+          _tile(
+            icon: Icons.star_outline,
+            title: 'Reviews & Ratings',
+            subtitle: 'View customer reviews or rate a delivered order',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ReviewsScreen(),
               ),
             ),
           ),

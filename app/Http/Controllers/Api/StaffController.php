@@ -2,13 +2,18 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\InteractsWithStaff;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\OrderController;
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\InventoryItem;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\ProductRecipe;
+use App\Models\StaffAttendance;
+use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -23,10 +28,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class StaffController extends Controller
 {
-    public const STAFF_ROLES = [
-        'super-admin', 'Restaurant', 'branch',
-        'branch-cashier', 'branch-kitchen', 'waiter', 'rider',
-    ];
+    use InteractsWithStaff;
 
     /** Allowed order-status transitions per role: from => [to, ...] */
     private const TRANSITIONS = [
@@ -211,6 +213,31 @@ class StaffController extends Controller
             return $this->fail('Rider not found in your branch', 422);
         }
 
+        if (Schema::hasTable('staff_attendances')) {
+            $branchHasAttendanceToday = StaffAttendance::whereDate('attendance_date', now()->toDateString())
+                ->when($user->branch_id, fn ($q) => $q->where('branch_id', $user->branch_id))
+                ->exists();
+
+            if ($branchHasAttendanceToday) {
+                $riderCheckedIn = StaffAttendance::where('user_id', $rider->id)
+                    ->whereDate('attendance_date', now()->toDateString())
+                    ->whereNotNull('check_in_at')
+                    ->whereNull('check_out_at')
+                    ->exists();
+                if (!$riderCheckedIn) {
+                    return $this->fail('Selected rider is not checked in today', 422);
+                }
+
+                $busy = Order::where('rider_id', $rider->id)
+                    ->where('order_status', 'dispatched')
+                    ->where('id', '!=', $order->id)
+                    ->exists();
+                if ($busy) {
+                    return $this->fail('Selected rider is already on an active delivery', 422);
+                }
+            }
+        }
+
         $order->rider_id = $rider->id;
         $order->rider_name = $rider->name;
         $order->save();
@@ -218,6 +245,14 @@ class StaffController extends Controller
         if ($order->order_status === 'ready') {
             $this->applyStatus($order, 'dispatched', $user, 'Rider assigned');
         }
+
+        $this->notifyUser(
+            $rider->id,
+            'order_assigned',
+            'New Delivery Assigned',
+            "Order {$order->unique_order_id} has been assigned to you.",
+            ['order_id' => $order->id, 'unique_order_id' => $order->unique_order_id]
+        );
 
         return $this->ok($this->formatOrder($order->fresh(['items', 'branch', 'table'])));
     }
@@ -234,18 +269,40 @@ class StaffController extends Controller
             ->when($user->restaurant_id, fn ($q) => $q->where('restaurant_id', $user->restaurant_id))
             ->get(['id', 'name', 'phone', 'branch_id', 'is_online', 'last_latitude', 'last_longitude', 'location_updated_at']);
 
-        return $this->ok($riders->map(fn ($r) => [
-            'id' => $r->id,
-            'name' => $r->name,
-            'phone' => $r->phone,
-            'branch_id' => $r->branch_id,
-            'is_online' => (bool) $r->is_online,
-            'active_deliveries' => Order::where('rider_id', $r->id)
-                ->where('order_status', 'dispatched')->count(),
-            'latitude' => $r->last_latitude !== null ? (float) $r->last_latitude : null,
-            'longitude' => $r->last_longitude !== null ? (float) $r->last_longitude : null,
-            'location_updated_at' => optional($r->location_updated_at)?->toIso8601String(),
-        ])->values());
+        $checkedInIds = Schema::hasTable('staff_attendances')
+            ? StaffAttendance::whereIn('user_id', $riders->pluck('id'))
+                ->whereDate('attendance_date', now()->toDateString())
+                ->whereNotNull('check_in_at')
+                ->whereNull('check_out_at')
+                ->pluck('user_id')
+                ->all()
+            : [];
+
+        $mapped = $riders->map(function ($r) use ($checkedInIds) {
+            $activeDeliveries = Order::where('rider_id', $r->id)
+                ->where('order_status', 'dispatched')->count();
+            $checkedIn = in_array($r->id, $checkedInIds, true);
+
+            return [
+                'id' => $r->id,
+                'name' => $r->name,
+                'phone' => $r->phone,
+                'branch_id' => $r->branch_id,
+                'is_online' => (bool) $r->is_online,
+                'checked_in' => $checkedIn,
+                'active_deliveries' => $activeDeliveries,
+                'is_available' => $checkedIn && $activeDeliveries === 0,
+                'latitude' => $r->last_latitude !== null ? (float) $r->last_latitude : null,
+                'longitude' => $r->last_longitude !== null ? (float) $r->last_longitude : null,
+                'location_updated_at' => optional($r->location_updated_at)?->toIso8601String(),
+            ];
+        });
+
+        if ($request->boolean('available_only')) {
+            $mapped = $mapped->filter(fn ($r) => $r['is_available']);
+        }
+
+        return $this->ok($mapped->values());
     }
 
     public function updateRiderLocation(Request $request): JsonResponse
@@ -517,21 +574,6 @@ class StaffController extends Controller
 
     // ------------------------------------------------------------------
 
-    private function staffUser(Request $request, ?array $roles = null): User|JsonResponse
-    {
-        $user = $request->user();
-        if (!$user || !$user->hasAnyRole(self::STAFF_ROLES, 'web')) {
-            return $this->fail('Staff access only', 403);
-        }
-        if ($user->status && $user->status !== 'active') {
-            return $this->fail('Your account is not active. Contact admin.', 403);
-        }
-        if ($roles !== null && !$user->hasAnyRole($roles, 'web')) {
-            return $this->fail('Your role cannot perform this action', 403);
-        }
-        return $user;
-    }
-
     private function scopedOrders(User $user)
     {
         $query = Order::query();
@@ -609,7 +651,121 @@ class StaffController extends Controller
 
             $order->save();
             $this->recordHistory($order, $from, $status, $user, $note);
+
+            if ($status === 'ready') {
+                $this->deductRecipesForOrder($order, $user);
+            }
         });
+
+        $this->dispatchStatusNotifications($order, $status);
+    }
+
+    private function deductRecipesForOrder(Order $order, User $user): void
+    {
+        if (!Schema::hasTable('product_recipes') || !Schema::hasTable('inventory_items')) {
+            return;
+        }
+
+        $order->loadMissing('items');
+        foreach ($order->items as $orderItem) {
+            if (!$orderItem->product_id) {
+                continue;
+            }
+            $recipes = ProductRecipe::where('product_id', $orderItem->product_id)
+                ->where(function ($q) use ($orderItem) {
+                    $q->whereNull('variant_name');
+                    if ($orderItem->variant) {
+                        $q->orWhere('variant_name', $orderItem->variant);
+                    }
+                })
+                ->get();
+
+            foreach ($recipes as $recipe) {
+                $item = InventoryItem::whereKey($recipe->inventory_item_id)
+                    ->when($order->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $order->branch_id)->orWhereNull('branch_id')))
+                    ->first();
+                if (!$item) {
+                    continue;
+                }
+
+                $deductQty = round((float) $recipe->quantity * (int) $orderItem->quantity, 3);
+                if ($deductQty <= 0) {
+                    continue;
+                }
+
+                $item->current_quantity = max(0, (float) $item->current_quantity - $deductQty);
+                $item->save();
+
+                StockMovement::create([
+                    'inventory_item_id' => $item->id,
+                    'branch_id' => $order->branch_id,
+                    'type' => 'order_deduction',
+                    'quantity' => -$deductQty,
+                    'unit_cost' => $item->average_cost_per_unit,
+                    'total_cost' => round($deductQty * (float) $item->average_cost_per_unit, 2),
+                    'order_id' => $order->id,
+                    'note' => "Order {$order->unique_order_id} ready",
+                    'created_by' => $user->id,
+                ]);
+
+                if ($item->isLowStock()) {
+                    $this->notifyBranchRoles(
+                        $item->restaurant_id,
+                        $item->branch_id,
+                        ['branch', 'Restaurant', 'branch-kitchen'],
+                        'low_stock',
+                        'Low Stock Alert',
+                        "{$item->name} is low ({$item->current_quantity} / {$item->minimum_quantity} {$item->unit}).",
+                        ['inventory_item_id' => $item->id]
+                    );
+                }
+            }
+        }
+    }
+
+    private function dispatchStatusNotifications(Order $order, string $status): void
+    {
+        $payload = ['order_id' => $order->id, 'unique_order_id' => $order->unique_order_id, 'status' => $status];
+
+        if ($status === 'accepted') {
+            $this->notifyBranchRoles(
+                $order->restaurant_id,
+                $order->branch_id,
+                ['branch-kitchen'],
+                'new_order',
+                'New Kitchen Order',
+                "Order {$order->unique_order_id} is ready to prepare.",
+                $payload
+            );
+        } elseif ($status === 'ready') {
+            if ($order->order_type === 'dine_in') {
+                if ($order->waiter_id) {
+                    $this->notifyUser($order->waiter_id, 'order_ready', 'Dine-in Order Ready', "Order {$order->unique_order_id} is ready to serve.", $payload);
+                } else {
+                    $this->notifyBranchRoles($order->restaurant_id, $order->branch_id, ['waiter'], 'order_ready', 'Dine-in Order Ready', "Order {$order->unique_order_id} is ready to serve.", $payload);
+                }
+            } else {
+                $this->notifyBranchRoles(
+                    $order->restaurant_id,
+                    $order->branch_id,
+                    ['branch', 'branch-cashier'],
+                    'order_ready',
+                    'Order Ready',
+                    "Order {$order->unique_order_id} is ready for dispatch/pickup.",
+                    $payload
+                );
+            }
+        } elseif ($status === 'cancelled') {
+            $this->notifyBranchRoles(
+                $order->restaurant_id,
+                $order->branch_id,
+                ['branch-kitchen', 'branch-cashier'],
+                'order_cancelled',
+                'Order Cancelled',
+                "Order {$order->unique_order_id} was cancelled.",
+                $payload
+            );
+        }
     }
 
     private function recordHistory(Order $order, ?string $from, string $to, User $user, ?string $note): void
@@ -630,16 +786,17 @@ class StaffController extends Controller
 
     private function capabilities(User $user): array
     {
-        $caps = ['view_orders', 'view_dashboard', 'view_menu'];
+        $caps = ['view_orders', 'view_dashboard', 'view_menu', 'check_in', 'view_notifications'];
         if ($user->hasAnyRole(self::MANAGER_ROLES, 'web')) {
             $caps = array_merge($caps, [
                 'manage_orders', 'assign_rider', 'collect_payment',
                 'manage_tables', 'toggle_products', 'toggle_branch',
                 'create_order', 'view_riders', 'view_sales',
+                'view_present_now', 'attendance_report', 'manage_inventory', 'view_inventory',
             ]);
         }
         if ($user->hasRole('branch-kitchen', 'web')) {
-            $caps = array_merge($caps, ['kitchen_queue', 'toggle_products']);
+            $caps = array_merge($caps, ['kitchen_queue', 'toggle_products', 'view_present_now', 'view_inventory', 'record_wastage']);
         }
         if ($user->hasRole('rider', 'web')) {
             $caps = array_merge($caps, ['my_deliveries', 'share_location', 'mark_delivered']);
@@ -648,7 +805,7 @@ class StaffController extends Controller
             $caps = array_merge($caps, ['manage_tables', 'create_order', 'mark_served']);
         }
         if ($user->hasRole('branch-cashier', 'web')) {
-            $caps = array_merge($caps, ['accept_orders', 'collect_payment', 'create_order', 'view_sales']);
+            $caps = array_merge($caps, ['accept_orders', 'collect_payment', 'create_order', 'view_sales', 'view_present_now']);
         }
         return array_values(array_unique($caps));
     }
@@ -731,15 +888,5 @@ class StaffController extends Controller
             'customer_phone' => $table->customer_phone,
             'note' => $table->note,
         ];
-    }
-
-    private function ok(mixed $data): JsonResponse
-    {
-        return response()->json(['success' => true, 'data' => $data]);
-    }
-
-    private function fail(string $message, int $status = 400): JsonResponse
-    {
-        return response()->json(['success' => false, 'message' => $message], $status);
     }
 }

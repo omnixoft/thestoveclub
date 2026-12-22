@@ -4,7 +4,10 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\MobileAppController;
+use App\Http\Controllers\Api\StaffAttendanceController;
 use App\Http\Controllers\Api\StaffController;
+use App\Http\Controllers\Api\StaffInventoryController;
+use App\Http\Controllers\Api\StaffNotificationController;
 use App\Http\Middleware\MobileApiCors;
 use Illuminate\Support\Facades\Route;
 
@@ -72,6 +75,29 @@ Route::middleware([MobileApiCors::class])->prefix('v1')->group(function () {
             Route::get('/menu', [StaffController::class, 'menu']);
             Route::patch('/products/{id}/availability', [StaffController::class, 'updateProductAvailability']);
             Route::patch('/branch/availability', [StaffController::class, 'updateBranchAvailability']);
+
+            // Attendance & salary report
+            Route::post('/attendance/check-in', [StaffAttendanceController::class, 'checkIn']);
+            Route::post('/attendance/check-out', [StaffAttendanceController::class, 'checkOut']);
+            Route::get('/attendance/present-now', [StaffAttendanceController::class, 'presentNow']);
+            Route::get('/attendance/me', [StaffAttendanceController::class, 'myAttendance']);
+            Route::get('/attendance/report', [StaffAttendanceController::class, 'report']);
+            Route::patch('/attendance/{id}', [StaffAttendanceController::class, 'correct']);
+
+            // Inventory, stock movements, recipes & budget
+            Route::get('/inventory/items', [StaffInventoryController::class, 'items']);
+            Route::post('/inventory/items', [StaffInventoryController::class, 'storeItem']);
+            Route::get('/inventory/movements', [StaffInventoryController::class, 'movements']);
+            Route::post('/inventory/movements', [StaffInventoryController::class, 'storeMovement']);
+            Route::get('/inventory/recipes', [StaffInventoryController::class, 'recipes']);
+            Route::post('/inventory/recipes', [StaffInventoryController::class, 'storeRecipe']);
+            Route::get('/inventory/low-stock', [StaffInventoryController::class, 'lowStock']);
+            Route::get('/inventory/budget', [StaffInventoryController::class, 'budget']);
+
+            // In-app notifications
+            Route::get('/notifications', [StaffNotificationController::class, 'index']);
+            Route::post('/notifications/read-all', [StaffNotificationController::class, 'markAllRead']);
+            Route::post('/notifications/{id}/read', [StaffNotificationController::class, 'markRead']);
         });
     });
 });

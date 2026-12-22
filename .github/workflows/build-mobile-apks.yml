@@ -1,0 +1,88 @@
+name: Build Mobile APKs (Local Testing)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mobile-staff-api
+    paths:
+      - 'design-templates/**'
+      - '.github/workflows/build-mobile-apks.yml'
+
+jobs:
+  build-staff-apk:
+    name: Build Staff App APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: design-templates/stoveclub_staff_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate Android platform files
+        run: |
+          flutter create --platforms=android --org com.thestoveclub --project-name stoveclub_staff_app .
+
+      - name: Configure AndroidManifest for local HTTP and GPS
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>|' "$MANIFEST"
+          sed -i 's|android:label="stoveclub_staff_app"|android:label="The Stove Club Staff" android:usesCleartextTraffic="true"|' "$MANIFEST"
+
+      - name: Install dependencies & analyze
+        run: |
+          flutter pub get
+          flutter analyze
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload Staff APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stoveclub-staff-debug-apk
+          path: design-templates/stoveclub_staff_app/build/app/outputs/flutter-apk/app-debug.apk
+
+  build-customer-apk:
+    name: Build Customer App APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: design-templates/stoveclub_app/stoveclub_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies, analyze & test
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload Customer APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stoveclub-customer-debug-apk
+          path: design-templates/stoveclub_app/stoveclub_app/build/app/outputs/flutter-apk/app-debug.apk
