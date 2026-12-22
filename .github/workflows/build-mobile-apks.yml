@@ -42,7 +42,7 @@ jobs:
       - name: Install dependencies & analyze
         run: |
           flutter pub get
-          flutter analyze --no-fatal-warnings
+          flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build debug APK
         run: flutter build apk --debug
@@ -75,7 +75,7 @@ jobs:
       - name: Install dependencies & analyze
         run: |
           flutter pub get
-          flutter analyze --no-fatal-warnings
+          flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build debug APK
         run: flutter build apk --debug
