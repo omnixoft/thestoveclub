@@ -21,7 +21,9 @@ jobs:
           extensions: mbstring, xml, bcmath, gd, zip
 
       - name: Install PHP dependencies
-        run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+        run: |
+          mkdir -p bootstrap/cache # not tracked in git, composer needs it
+          composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
 
       - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -29,7 +31,7 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps
-          server-dir: ${{ vars.FTP_SERVER_DIR }}
+          server-dir: ./ # the FTP account already lands in public_html/restuarant
           # .env and storage/ live on the server and are never uploaded.
           exclude: |
             **/.git*
