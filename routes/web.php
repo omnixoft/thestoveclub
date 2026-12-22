@@ -52,7 +52,7 @@ Route::get('/Customer/register', [CustomerController::class, 'registerpage'])->n
 Route::middleware($counter)->group(function () {
     Route::get('/orders', [OrderController::class, 'index'])->name('order.home');
     Route::post('orders/pos/store', [OrderController::class, 'storePOSOrder'])->name('orders.pos.store');
-    Route::get('/orders/create', [OrderController::class, 'create'])->name('order.create');
+    Route::redirect('/orders/create', '/orders/pos')->name('order.create');
     Route::get('/orders/{id}/print-data', [OrderController::class, 'getPrintData'])->name('orders.print-data');
     Route::get('/orders/{id}/details', [OrderController::class, 'getOrderDetails']);
     Route::post('/orders/update-status/{id}', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');

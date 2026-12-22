@@ -15,11 +15,6 @@ class PlanController extends Controller
         return view('plans.index', compact('Plans'));
     }
 
-    public function create()
-    {
-        return view('plans.create');
-    }
-
     public function store(request $request)
     {
         $validator = Validator::make($request->all(), [

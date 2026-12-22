@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-
 class CustomerController extends Controller
 {
     /**
@@ -25,21 +23,5 @@ class CustomerController extends Controller
             : \App\Models\Restaurant::firstOrFail();
 
         return view('restourent.website.register', compact('restaurant'));
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
     }
 }

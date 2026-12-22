@@ -6,7 +6,6 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Session\TokenMismatchException;
 use Symfony\Component\HttpFoundation\Response;
 
-
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
@@ -19,12 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Purana alias rehne den
         $middleware->alias([
-          'condition.dashboard' => \App\Http\Middleware\BlockSuperAdmin::class,
-      
-'checkStatus' => \App\Http\Middleware\CheckUserStatus::class,
-    // ✅ Spatie ka middleware
-    'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
-            'detect.restaurant' => \App\Http\Middleware\DetectRestaurant::class,
+            'condition.dashboard' => \App\Http\Middleware\BlockSuperAdmin::class,
+
+            'checkStatus' => \App\Http\Middleware\CheckUserStatus::class,
+            // ✅ Spatie ka middleware
+            'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
 
         ]);
         // Is tarah register karein taake session data available ho

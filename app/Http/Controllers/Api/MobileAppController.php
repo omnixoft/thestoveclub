@@ -274,9 +274,11 @@ class MobileAppController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Throwable $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage() ?: 'Order failed',
+                'message' => 'We could not place your order. Please try again.',
             ], 500);
         }
     }

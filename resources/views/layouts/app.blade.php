@@ -1,4 +1,3 @@
-
 @include('layouts.header')
 @yield('content')
 <!-- Toastr CSS -->
@@ -130,8 +129,8 @@
 
     // Interval ko 3-5 seconds rakhein agar fast chahiye
     // 3000ms = 3 seconds. Ye server par thoda load dalega but notification fast ayega.
-    setInterval(fetchNotifications, 5000); 
-    
+    setInterval(fetchNotifications, 5000);
+
     // Initial call
     setTimeout(fetchNotifications, 1000);
 </script>

@@ -56,6 +56,24 @@ class AccessControlTest extends TestCase
         $this->assertNotSame('cancelled', $order->fresh()->order_status);
     }
 
+    public function test_counter_orders_are_totalled_on_the_server_and_stay_in_their_restaurant(): void
+    {
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+        $branch = \App\Models\Branch::firstOrFail();
+        $product = \App\Models\Product::where('restaurant_id', $branch->restaurant_id)->firstOrFail();
+        $manager = $this->userWithRole('branch', $branch->restaurant_id);
+        $manager->forceFill(['branch_id' => $branch->id])->save();
+        $foreign = $this->order((string) Str::uuid());
+        $this->actingAs($manager);
+
+        $cart = [['product_id' => $product->id, 'name' => $product->name, 'price' => 500, 'qty' => 2]];
+        $this->postJson('/orders/pos/store', ['total_amount' => 1, 'cart' => $cart])->assertOk()->assertJsonPath('success', true);
+        $this->assertDatabaseHas('orders', ['branch_id' => $branch->id, 'total_amount' => 1000, 'payment_status' => 'paid']);
+
+        $this->postJson('/orders/pos/store', ['edit_id' => $foreign->id, 'cart' => $cart])->assertNotFound();
+        $this->assertEquals(100, $foreign->fresh()->total_amount);
+    }
+
     public function test_staff_screen_cannot_create_a_super_admin(): void
     {
         Role::findOrCreate('super-admin', 'web');

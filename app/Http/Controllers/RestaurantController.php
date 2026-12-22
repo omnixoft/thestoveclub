@@ -133,31 +133,6 @@ class RestaurantController extends Controller
     //     // 2. Session se cart uthayein (Agar cart nahi hai to empty array le lein)
     //     $cart = session()->get('cart', []);
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {// $userId = Auth::id();
-
-        return view('restourent.persnalinfo.create');
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Restaurant $restaurant)
-    {
-        //
-    }
-
     public function updateIntegrations(Request $request)
     {
         $request->validate([
@@ -196,9 +171,11 @@ class RestaurantController extends Controller
                 'message' => 'Settings Updated Successfully!',
             ]);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'status' => 'error',
-                'message' => $e->getMessage(),
+                'message' => 'Settings could not be saved. Please try again.',
             ], 500);
         }
     }

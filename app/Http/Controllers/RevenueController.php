@@ -241,7 +241,9 @@ class RevenueController extends Controller
                     ->make(true);
 
             } catch (\Exception $e) {
-                return response()->json(['error' => $e->getMessage()], 500);
+                report($e);
+
+                return response()->json(['error' => 'Something went wrong. Please try again.'], 500);
             }
         }
 

@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Stripe\Stripe;
 
 class OrderController extends Controller
@@ -119,7 +120,9 @@ class OrderController extends Controller
         } catch (\Exception $e) {
             \DB::rollback();
 
-            return response()->json(['error' => $e->getMessage()], 500);
+            report($e);
+
+            return response()->json(['error' => 'Something went wrong. Please try again.'], 500);
         }
     }
 
@@ -177,16 +180,6 @@ class OrderController extends Controller
             'message' => $updated.' order(s) updated to '.ucfirst($request->status),
             'updated' => $updated,
         ]);
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-
-        return view('restourent.order.create');
-
     }
 
     public function assignRider(Request $request)
@@ -479,7 +472,9 @@ class OrderController extends Controller
         } catch (\Exception $e) {
             \DB::rollback();
 
-            return response()->json(['error' => 'Order failed', 'message' => $e->getMessage()], 500);
+            report($e);
+
+            return response()->json(['error' => 'Order failed', 'message' => 'We could not place your order. Please try again.'], 500);
         }
     }
 
@@ -588,8 +583,10 @@ class OrderController extends Controller
         $user = Auth::user();
 
         $validator = Validator::make($request->all(), [
-            'total_amount' => 'required',
             'cart' => 'required|array|min:1',
+            'cart.*.product_id' => ['required', Rule::exists('products', 'id')->where('restaurant_id', $user->restaurant_id)],
+            'cart.*.price' => 'required|numeric|min:0',
+            'cart.*.qty' => 'required|integer|min:1',
         ]);
 
         if ($validator->fails()) {
@@ -612,7 +609,7 @@ class OrderController extends Controller
         try {
             // Order Create/Update Logic
             if ($request->has('edit_id') && ! empty($request->edit_id)) {
-                $order = \App\Models\Order::find($request->edit_id);
+                $order = Order::visibleTo($user)->find($request->edit_id);
                 if (! $order) {
                     DB::rollBack();
 
@@ -626,16 +623,17 @@ class OrderController extends Controller
             $order->restaurant_id = $user->restaurant_id;
             $order->branch_id = $user->branch_id;
             // Front-end se dynamic values uthayein (as discussed earlier)
-            $order->order_type = $request->order_type ?? 'Takeaway';
-            $order->order_source = $request->order_source ?? 'Offline';
+            $order->order_type = $request->order_type ?? 'takeaway';
+            $order->order_source = $request->order_source ?? 'offline';
             $order->payment_method = $request->payment_method ?? 'Cash';
             $order->delivery_name = $request->customer_name;
             $order->delivery_phone = $request->customer_phone;
             $order->delivery_address = $request->customer_address;
-            $order->payment_status = 'Paid';
+            $order->payment_status = 'paid';
             $order->order_status = 'delivered';
-            $order->subtotal = $request->total_amount;
-            $order->total_amount = $request->total_amount;
+            // Add the bill up here; never trust the total sent by the browser.
+            $order->subtotal = collect($request->cart)->sum(fn ($item) => $item['price'] * $item['qty']);
+            $order->total_amount = $order->subtotal;
             $order->save();
 
             // Items Loop
@@ -671,7 +669,7 @@ class OrderController extends Controller
                     'delivery_phone' => $order->delivery_phone,
                     'delivery_address' => $order->delivery_address,
                     'order_type' => $order->order_type,
-                    'address' => $branch->address,
+                    'address' => $branch->location,
                     'phone' => $branch->phone,
                     'order_id' => $order->id,
                     'order_date' => $order->formattedOrderDate(),
@@ -683,31 +681,10 @@ class OrderController extends Controller
         } catch (\Exception $e) {
             DB::rollback();
 
-            return response()->json(['success' => false, 'error' => 'Database Error: '.$e->getMessage()], 500);
+            report($e);
+
+            return response()->json(['success' => false, 'error' => 'Something went wrong. Please try again.'], 500);
         }
-
-        if (function_exists('fastcgi_finish_request')) {
-            fastcgi_finish_request();
-        }
-
-        // 👇 AB EMAIL YAHAN JAYEGI
-        try {
-            if ($restaurant && $restaurant->email) {
-                Mail::to($restaurant->email)
-                    ->send(new \App\Mail\OrderMail($order, $restaurant));
-            }
-        } catch (\Exception $e) {
-            \Log::error('Email failed: '.$e->getMessage());
-        }
-
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Order $order)
-    {
-        //
     }
 
     public function getPrintData($id)
@@ -757,7 +734,9 @@ class OrderController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+            report($e);
+
+            return response()->json(['success' => false, 'error' => 'Something went wrong. Please try again.'], 500);
         }
     }
 
