@@ -52,7 +52,13 @@ class _DashboardTabState extends State<DashboardTab> {
           _recentOrders = (results[1] as List<StaffOrder>).take(5).toList();
         });
       }
-    } catch (_) {} finally {
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(StaffApiService.instance.extractError(e)), backgroundColor: StaffTheme.danger),
+        );
+      }
+    } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -115,66 +121,31 @@ class _DashboardTabState extends State<DashboardTab> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // Dark hero banner card matching video UI in Stove Club theme
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: StaffTheme.ink,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Row(
+                BrandBanner(
+                  title: user?.branchName ?? user?.restaurantName ?? 'The Stove Club',
+                  subtitle: hours,
+                  trailing: Column(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Image.asset('assets/logo.jpg', width: 64, height: 42, fit: BoxFit.contain),
+                      Switch(
+                        value: _accepting,
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: StaffTheme.gold,
+                        onChanged: _toggleAccepting,
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user?.branchName ?? user?.restaurantName ?? 'The Stove Club',
-                              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              hours,
-                              style: const TextStyle(color: Colors.white70, fontSize: 12),
-                            ),
-                          ],
+                      Text(
+                        _accepting ? 'ACCEPTING' : 'CLOSED',
+                        style: TextStyle(
+                          color: _accepting ? StaffTheme.gold : Colors.redAccent,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
                         ),
-                      ),
-                      Column(
-                        children: [
-                          Switch(
-                            value: _accepting,
-                            activeThumbColor: Colors.white,
-                            activeTrackColor: StaffTheme.gold,
-                            onChanged: _toggleAccepting,
-                          ),
-                          Text(
-                            _accepting ? 'ACCEPTING' : 'CLOSED',
-                            style: TextStyle(
-                              color: _accepting ? StaffTheme.gold : Colors.redAccent,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  "Today's Business Overview",
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: StaffTheme.ink),
-                ),
+                const SectionTitle("Today's Business Overview"),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -211,7 +182,7 @@ class _DashboardTabState extends State<DashboardTab> {
                         count: pending,
                         label: 'Pending\nOrders',
                         icon: Icons.assignment_late_outlined,
-                        iconBg: const Color(0xFFFFF3E0),
+                        iconBg: StaffTheme.warning.withValues(alpha: 0.12),
                         iconColor: StaffTheme.warning,
                         onTap: () => widget.onNavigateOrders('pending'),
                       ),
@@ -222,8 +193,8 @@ class _DashboardTabState extends State<DashboardTab> {
                         count: inKitchen,
                         label: 'In Kitchen',
                         icon: Icons.soup_kitchen_outlined,
-                        iconBg: const Color(0xFFE0F2FE),
-                        iconColor: const Color(0xFF0284C7),
+                        iconBg: StaffTheme.gold.withValues(alpha: 0.16),
+                        iconColor: StaffTheme.gold,
                         onTap: () => widget.onNavigateOrders('kitchen'),
                       ),
                     ),
@@ -248,8 +219,8 @@ class _DashboardTabState extends State<DashboardTab> {
                         count: delivered,
                         label: 'Delivered',
                         icon: Icons.check_circle_outline,
-                        iconBg: const Color(0xFFDCFCE7),
-                        iconColor: const Color(0xFF15803D),
+                        iconBg: StaffTheme.sage,
+                        iconColor: StaffTheme.deepGreen,
                         onTap: () => widget.onNavigateOrders('delivered'),
                       ),
                     ),
@@ -303,10 +274,7 @@ class _DashboardTabState extends State<DashboardTab> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Recent Incoming Orders',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: StaffTheme.ink),
-                    ),
+                    const Expanded(child: SectionTitle('Recent Incoming Orders')),
                     TextButton(
                       onPressed: () => widget.onNavigateOrders('all'),
                       child: const Text('View All Orders', style: TextStyle(color: StaffTheme.deepGreen, fontWeight: FontWeight.w700)),
@@ -339,12 +307,12 @@ class _DashboardTabState extends State<DashboardTab> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: StaffTheme.radius,
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: StaffTheme.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: StaffTheme.radius,
           border: Border.all(color: StaffTheme.border),
         ),
         child: Column(
@@ -356,7 +324,7 @@ class _DashboardTabState extends State<DashboardTab> {
                 Expanded(child: Text(title, style: const TextStyle(fontSize: 12, color: StaffTheme.textSecondary))),
                 Container(
                   padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: iconBg, borderRadius: StaffTheme.radius),
                   child: Icon(icon, size: 18, color: iconColor),
                 ),
               ],
@@ -381,19 +349,19 @@ class _DashboardTabState extends State<DashboardTab> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: StaffTheme.radius,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
           color: StaffTheme.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: StaffTheme.radius,
           border: Border.all(color: StaffTheme.border),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: iconBg, borderRadius: StaffTheme.radius),
               child: Icon(icon, size: 22, color: iconColor),
             ),
             const SizedBox(width: 12),

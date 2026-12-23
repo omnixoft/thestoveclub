@@ -30,7 +30,13 @@ class _MenuTabState extends State<MenuTab> {
       if (mounted) {
         setState(() => _products = List<Map<String, dynamic>>.from(data['products'] as List? ?? []));
       }
-    } catch (_) {} finally {
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(StaffApiService.instance.extractError(e)), backgroundColor: StaffTheme.danger),
+        );
+      }
+    } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -53,7 +59,7 @@ class _MenuTabState extends State<MenuTab> {
               hintText: 'Search items by name...',
               prefixIcon: const Icon(Icons.search, size: 20),
               isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              border: OutlineInputBorder(borderRadius: StaffTheme.radius),
             ),
           ),
         ),

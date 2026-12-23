@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 class StaffTheme {
   // Brand colors from The Stove Club theme
   static const Color gold = Color(0xFFBB961F);
+  static const Color goldDark = Color(0xFF9A7B18);
   static const Color ink = Color(0xFF161616);
   static const Color cream = Color(0xFFF1F2EC);
   static const Color sage = Color(0xFFEEF0E9);
@@ -11,9 +12,13 @@ class StaffTheme {
   static const Color darkBg = Color(0xFF0E0E0B);
   static const Color surface = Colors.white;
   static const Color textSecondary = Color(0xFF5F6368);
-  static const Color border = Color(0xFFDDE0D5);
+  static const Color border = Color(0xFFE7E5DC);
+  static const Color goldLine = Color(0x80C9A86A);
   static const Color danger = Color(0xFFB91C1C);
   static const Color warning = Color(0xFFD97706);
+
+  /// The website uses square corners everywhere.
+  static const BorderRadius radius = BorderRadius.zero;
 
   static Color statusColor(String status) {
     switch (status) {
@@ -42,6 +47,8 @@ class StaffTheme {
       bodyColor: ink,
       displayColor: ink,
     );
+
+    final buttonText = GoogleFonts.lato(fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.8);
 
     return ThemeData(
       useMaterial3: true,
@@ -79,23 +86,51 @@ class StaffTheme {
           foregroundColor: ink,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.lato(fontWeight: FontWeight.w800, fontSize: 14),
+          shape: const RoundedRectangleBorder(borderRadius: radius),
+          textStyle: buttonText,
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: ink,
+          side: const BorderSide(color: gold),
+          shape: const RoundedRectangleBorder(borderRadius: radius),
+          textStyle: buttonText,
+        ),
+      ),
+      chipTheme: const ChipThemeData(
+        side: BorderSide(color: border),
+        shape: RoundedRectangleBorder(borderRadius: radius),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        indicatorShape: const RoundedRectangleBorder(borderRadius: radius),
+        labelTextStyle: WidgetStatePropertyAll(
+          GoogleFonts.lato(fontSize: 12, fontWeight: FontWeight.w700, color: ink),
+        ),
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: surface,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: surface,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+      ),
+      snackBarTheme: const SnackBarThemeData(backgroundColor: ink),
+      dividerTheme: const DividerThemeData(color: border),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: radius,
           borderSide: const BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: radius,
           borderSide: const BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: radius,
           borderSide: const BorderSide(color: gold, width: 2),
         ),
       ),
@@ -103,7 +138,7 @@ class StaffTheme {
         color: surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radius,
           side: const BorderSide(color: border),
         ),
       ),

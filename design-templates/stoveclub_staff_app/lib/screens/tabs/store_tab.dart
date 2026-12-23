@@ -31,38 +31,9 @@ class _StoreTabState extends State<StoreTab> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: StaffTheme.ink,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Image.asset('assets/logo.jpg', width: 62, height: 42, fit: BoxFit.contain),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(user?.name ?? 'Staff', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    Text(user?.email ?? '', style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        BrandBanner(title: user?.name ?? 'Staff', subtitle: user?.email ?? ''),
         const SizedBox(height: 20),
-        const Text('Store Operations', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        const SectionTitle('Store Operations'),
         const SizedBox(height: 10),
         Card(
           child: Column(
@@ -124,7 +95,7 @@ class _StoreTabState extends State<StoreTab> {
           ),
         ),
         const SizedBox(height: 20),
-        const Text('Restaurant Information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        const SectionTitle('Restaurant Information'),
         const SizedBox(height: 10),
         Card(
           child: Column(
@@ -147,7 +118,7 @@ class _StoreTabState extends State<StoreTab> {
             foregroundColor: StaffTheme.danger,
             side: const BorderSide(color: StaffTheme.danger),
             padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: StaffTheme.radius),
           ),
           onPressed: () => auth.logout(),
           icon: const Icon(Icons.logout),
@@ -166,7 +137,7 @@ class _StoreTabState extends State<StoreTab> {
         style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: isLink ? const Color(0xFF0284C7) : StaffTheme.ink,
+          color: isLink ? StaffTheme.deepGreen : StaffTheme.ink,
         ),
       ),
     );

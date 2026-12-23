@@ -7,6 +7,54 @@ import '../providers/staff_auth_provider.dart';
 import '../screens/shared/notifications_screen.dart';
 import '../services/staff_api_service.dart';
 
+class SectionTitle extends StatelessWidget {
+  final String text;
+
+  const SectionTitle(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(text, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 19));
+  }
+}
+
+/// Dark banner with the logo, used at the top of Dashboard and Store.
+class BrandBanner extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+
+  const BrandBanner({super.key, required this.title, required this.subtitle, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: StaffTheme.ink, border: Border.all(color: StaffTheme.goldLine)),
+      child: Row(
+        children: [
+          Image.asset('assets/logo.jpg', width: 60, height: 60),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white, fontSize: 19),
+                ),
+                const SizedBox(height: 3),
+                Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ],
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color? color;
@@ -20,7 +68,7 @@ class StatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: StaffTheme.radius,
         border: Border.all(color: c.withValues(alpha: 0.4)),
       ),
       child: Text(

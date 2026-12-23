@@ -78,7 +78,7 @@ class _RoleRouterShellState extends State<RoleRouterShell> {
               child: Row(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: StaffTheme.radius,
                     child: Image.asset('assets/logo.jpg', width: 34, height: 34, fit: BoxFit.cover),
                   ),
                   Container(
@@ -111,7 +111,7 @@ class _RoleRouterShellState extends State<RoleRouterShell> {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: (isAccepting ? StaffTheme.deepGreen : StaffTheme.danger).withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: StaffTheme.radius,
                       border: Border.all(
                         color: (isAccepting ? StaffTheme.deepGreen : StaffTheme.danger).withValues(alpha: 0.45),
                       ),

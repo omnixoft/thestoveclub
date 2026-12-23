@@ -78,7 +78,10 @@ class StaffApiService {
           if (first is List && first.isNotEmpty) return first.first.toString();
         }
       }
-      return e.message ?? 'Network error';
+      final status = e.response?.statusCode;
+      return status == null
+          ? 'Cannot reach the server. Check your internet connection and try again.'
+          : 'Server error ($status). Please try again.';
     }
     return e.toString();
   }

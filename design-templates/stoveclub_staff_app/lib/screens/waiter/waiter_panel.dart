@@ -180,7 +180,7 @@ class _WaiterPanelState extends State<WaiterPanel> {
                     final isFree = t.status == 'available';
                     return Card(
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: StaffTheme.radius,
                         onTap: () => _openCreateOrder(t),
                         onLongPress: () => _updateTable(t, isFree ? 'occupied' : 'available'),
                         child: Padding(

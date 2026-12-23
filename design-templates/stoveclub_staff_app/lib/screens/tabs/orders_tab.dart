@@ -36,7 +36,13 @@ class _OrdersTabState extends State<OrdersTab> {
         status: 'pending,accepted,preparing,ready,dispatched,delivered,served,cancelled',
       );
       if (mounted) setState(() => _allOrders = list);
-    } catch (_) {} finally {
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(StaffApiService.instance.extractError(e)), backgroundColor: StaffTheme.danger),
+        );
+      }
+    } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -303,7 +309,7 @@ class _OrdersTabState extends State<OrdersTab> {
                     prefixIcon: const Icon(Icons.search, size: 20),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    border: OutlineInputBorder(borderRadius: StaffTheme.radius),
                   ),
                 ),
               ),
@@ -312,7 +318,7 @@ class _OrdersTabState extends State<OrdersTab> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   color: StaffTheme.sage,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: StaffTheme.radius,
                   border: Border.all(color: StaffTheme.border),
                 ),
                 child: const Row(
@@ -348,7 +354,7 @@ class _OrdersTabState extends State<OrdersTab> {
                   fontSize: 12,
                 ),
                 checkmarkColor: StaffTheme.gold,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                shape: RoundedRectangleBorder(borderRadius: StaffTheme.radius),
                 onSelected: (_) => setState(() => _filter = key),
               );
             },
@@ -389,7 +395,7 @@ class _OrdersTabState extends State<OrdersTab> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: StaffTheme.ink,
                                 foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                                shape: RoundedRectangleBorder(borderRadius: StaffTheme.radius),
                               ),
                               onPressed: _load,
                               icon: const Icon(Icons.refresh, size: 18),

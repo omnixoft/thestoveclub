@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../services/staff_api_service.dart';
+import '../../widgets/staff_common_widgets.dart';
 
 class ReportsTab extends StatefulWidget {
   const ReportsTab({super.key});
@@ -76,7 +77,7 @@ class _ReportsTabState extends State<ReportsTab> {
                 backgroundColor: StaffTheme.surface,
                 labelStyle: TextStyle(color: selected ? Colors.white : StaffTheme.ink, fontWeight: FontWeight.w700, fontSize: 12),
                 checkmarkColor: StaffTheme.gold,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                shape: RoundedRectangleBorder(borderRadius: StaffTheme.radius),
                 onSelected: (_) {
                   setState(() => _period = key);
                   _load();
@@ -99,7 +100,7 @@ class _ReportsTabState extends State<ReportsTab> {
                             padding: const EdgeInsets.all(18),
                             decoration: BoxDecoration(
                               color: StaffTheme.ink,
-                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: StaffTheme.goldLine),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,7 +113,7 @@ class _ReportsTabState extends State<ReportsTab> {
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
                                         color: StaffTheme.deepGreen.withValues(alpha: 0.6),
-                                        borderRadius: BorderRadius.circular(20),
+                                        borderRadius: StaffTheme.radius,
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -167,21 +168,21 @@ class _ReportsTabState extends State<ReportsTab> {
                           const SizedBox(height: 14),
                           Row(
                             children: [
-                              Expanded(child: _kpiCard(Icons.receipt_long_outlined, const Color(0xFFE0F2FE), const Color(0xFF0284C7), '$totalOrders', 'Total Orders', '$active currently in progress')),
+                              Expanded(child: _kpiCard(Icons.receipt_long_outlined, StaffTheme.gold.withValues(alpha: 0.16), StaffTheme.gold, '$totalOrders', 'Total Orders', '$active currently in progress')),
                               const SizedBox(width: 12),
-                              Expanded(child: _kpiCard(Icons.check_circle_outline, const Color(0xFFDCFCE7), const Color(0xFF15803D), '$successful', 'Successful Orders', '${fulfilment.toStringAsFixed(0)}% fulfilment rate')),
+                              Expanded(child: _kpiCard(Icons.check_circle_outline, StaffTheme.sage, StaffTheme.deepGreen, '$successful', 'Successful Orders', '${fulfilment.toStringAsFixed(0)}% fulfilment rate')),
                             ],
                           ),
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              Expanded(child: _kpiCard(Icons.cancel_outlined, const Color(0xFFFEE2E2), StaffTheme.danger, '$cancelled', 'Cancelled Orders', '${cancelRate.toStringAsFixed(1)}% cancellation rate')),
+                              Expanded(child: _kpiCard(Icons.cancel_outlined, StaffTheme.danger.withValues(alpha: 0.1), StaffTheme.danger, '$cancelled', 'Cancelled Orders', '${cancelRate.toStringAsFixed(1)}% cancellation rate')),
                               const SizedBox(width: 12),
-                              Expanded(child: _kpiCard(Icons.soup_kitchen_outlined, const Color(0xFFFFF3E0), StaffTheme.warning, '$active', 'Active Orders', 'Kitchen & dispatched')),
+                              Expanded(child: _kpiCard(Icons.soup_kitchen_outlined, StaffTheme.warning.withValues(alpha: 0.12), StaffTheme.warning, '$active', 'Active Orders', 'Kitchen & dispatched')),
                             ],
                           ),
                           const SizedBox(height: 18),
-                          const Text('Payment Mode Breakdown', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                          const SectionTitle('Payment Mode Breakdown'),
                           const SizedBox(height: 10),
                           if (breakdown.isEmpty)
                             const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No payment records for this period.')))
@@ -207,7 +208,7 @@ class _ReportsTabState extends State<ReportsTab> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: StaffTheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: StaffTheme.radius,
         border: Border.all(color: StaffTheme.border),
       ),
       child: Column(
@@ -215,7 +216,7 @@ class _ReportsTabState extends State<ReportsTab> {
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: bg, borderRadius: StaffTheme.radius),
             child: Icon(icon, size: 18, color: fg),
           ),
           const SizedBox(height: 12),

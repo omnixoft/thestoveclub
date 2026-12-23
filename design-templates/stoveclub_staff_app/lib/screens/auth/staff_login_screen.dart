@@ -41,7 +41,7 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
     try {
       await context.read<StaffAuthProvider>().login(_emailCtrl.text, _passCtrl.text);
     } catch (e) {
-      setState(() => _error = StaffApiService.instance.extractError(e));
+      if (mounted) setState(() => _error = StaffApiService.instance.extractError(e));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -50,82 +50,118 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('The Stove Club • Staff'),
-        actions: [
-          IconButton(
-            tooltip: 'Local Server Settings',
-            icon: const Icon(Icons.dns_outlined),
-            onPressed: () => showServerConfigDialog(context),
-          ),
-        ],
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Card(
-              child: Padding(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('Staff Sign In', style: Theme.of(context).textTheme.headlineSmall),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Sign in with your staff account. Your role automatically opens your workspace.',
-                      style: TextStyle(color: StaffTheme.textSecondary, fontSize: 13),
-                    ),
-                    const SizedBox(height: 18),
-                    TextField(
-                      controller: _emailCtrl,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _passCtrl,
-                      obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Password'),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      Text(_error!, style: const TextStyle(color: StaffTheme.danger, fontSize: 13)),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    children: [
+                      ClipOval(child: Image.asset('assets/logo.jpg', width: 96, height: 96)),
+                      const SizedBox(height: 20),
+                      _loginCard(context),
                     ],
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _submitting ? null : _submit,
-                      child: _submitting
-                          ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Sign In'),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Quick Fill (Local Dummy Accounts):',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: StaffTheme.textSecondary),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: _dummyAccounts
-                          .map(
-                            (acc) => ActionChip(
-                              label: Text(acc.$1, style: const TextStyle(fontSize: 12)),
-                              onPressed: () {
-                                _emailCtrl.text = acc.$2;
-                                _passCtrl.text = 'password';
-                              },
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            Align(
+              alignment: Alignment.topRight,
+              child: IconButton(
+                tooltip: 'Local Server Settings',
+                icon: const Icon(Icons.dns_outlined, color: StaffTheme.ink),
+                onPressed: () => showServerConfigDialog(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _loginCard(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'THE STOVE CLUB',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: StaffTheme.goldDark, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 3),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Staff Sign In',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 30),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Sign in with your staff account. Your role automatically opens your workspace.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: StaffTheme.textSecondary, fontSize: 14),
+            ),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _passCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Password'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: StaffTheme.danger.withValues(alpha: 0.06),
+                    border: Border.all(color: StaffTheme.danger),
+                  ),
+                  child: Text(_error!, style: const TextStyle(color: StaffTheme.danger, fontSize: 14)),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+              onPressed: _submitting ? null : _submit,
+              child: _submitting
+                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Sign In'),
+            ),
+            const Divider(height: 40),
+            const Text(
+              'Quick Fill (Local Dummy Accounts):',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: StaffTheme.textSecondary),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: _dummyAccounts
+                  .map(
+                    (acc) => ActionChip(
+                      label: Text(acc.$1, style: const TextStyle(fontSize: 12)),
+                      backgroundColor: StaffTheme.sage,
+                      onPressed: () {
+                        _emailCtrl.text = acc.$2;
+                        _passCtrl.text = 'password';
+                      },
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
         ),
       ),
     );

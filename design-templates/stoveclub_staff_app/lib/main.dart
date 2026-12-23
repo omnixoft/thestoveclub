@@ -31,11 +31,7 @@ class StoveClubStaffApp extends StatelessWidget {
       theme: StaffTheme.lightTheme,
       home: Consumer<StaffAuthProvider>(
         builder: (context, auth, _) {
-          if (auth.isLoading && !auth.isAuthenticated) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
-          }
+          // Keep the login screen mounted while signing in, or its error message is lost.
           if (!auth.isAuthenticated) {
             return const StaffLoginScreen();
           }

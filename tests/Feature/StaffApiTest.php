@@ -192,6 +192,14 @@ class StaffApiTest extends TestCase
             ->assertOk()->assertJsonPath('data.payment_status', 'paid');
     }
 
+    public function test_staff_menu_lists_products(): void
+    {
+        $this->withToken($this->token('branch'))->getJson('/api/v1/staff/menu')
+            ->assertOk()
+            ->assertJsonPath('data.products.0.name', 'Chicken Karahi')
+            ->assertJsonPath('data.products.0.addons', []);
+    }
+
     public function test_customers_cannot_use_staff_api(): void
     {
         $customer = User::create([

@@ -464,7 +464,7 @@ class StaffController extends Controller
                 'is_available' => (bool) $p->is_available,
                 'variants' => is_array($p->variants) ? array_values($p->variants) : [],
                 'options' => is_array($p->options) ? array_values($p->options) : [],
-                'addons' => $p->addons->map(fn ($a) => [
+                'addons' => collect($p->addons)->map(fn ($a) => [
                     'id' => $a->id, 'name' => $a->name, 'price' => (float) $a->price,
                 ])->values(),
             ])->values(),
