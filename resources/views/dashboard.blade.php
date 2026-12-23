@@ -135,8 +135,8 @@
                             <h3>{{ $total_restaurants }}</h3>
                             <span>Total Outlets</span>
                         </div>
-                    </div>
-                </div>
+                    </div> 
+                </div> 
                 <div class="col-xl-3 col-md-6">
                     <div class="metric-card">
                         <div class="icon-box" style="color: #01B574;"><i class="fas fa-check-double"></i></div>
