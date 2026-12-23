@@ -68,6 +68,7 @@ class StaffController extends Controller
             return $user;
         }
 
+        $branch = $user->branch_id ? Branch::find($user->branch_id) : null;
         $today = $this->scopedOrders($user)->whereDate('created_at', today());
         $byStatus = (clone $today)
             ->select('order_status', DB::raw('COUNT(*) as total'))
@@ -79,10 +80,15 @@ class StaffController extends Controller
             'orders_today' => (clone $today)->count(),
             'by_status' => $byStatus,
             'pending' => (int) ($byStatus['pending'] ?? 0),
+            'in_kitchen' => (int) ($byStatus['accepted'] ?? 0) + (int) ($byStatus['preparing'] ?? 0),
             'preparing' => (int) ($byStatus['preparing'] ?? 0),
             'ready' => (int) ($byStatus['ready'] ?? 0),
             'dispatched' => (int) ($byStatus['dispatched'] ?? 0),
-            'delivered_today' => (int) ($byStatus['delivered'] ?? 0),
+            'delivered_today' => (int) ($byStatus['delivered'] ?? 0) + (int) ($byStatus['served'] ?? 0),
+            'is_accepting_orders' => !(bool) ($branch?->is_closed ?? false),
+            'operating_hours' => ($branch?->opening_time && $branch?->closing_time)
+                ? substr((string) $branch->opening_time, 0, 5) . ' - ' . substr((string) $branch->closing_time, 0, 5)
+                : 'Hours not set',
         ];
 
         if ($user->hasAnyRole([...self::MANAGER_ROLES, 'branch-cashier'], 'web')) {
@@ -105,6 +111,60 @@ class StaffController extends Controller
         }
 
         return $this->ok($data);
+    }
+
+    public function reports(Request $request): JsonResponse
+    {
+        $user = $this->staffUser($request, [...self::MANAGER_ROLES, 'branch-cashier']);
+        if ($user instanceof JsonResponse) {
+            return $user;
+        }
+
+        $period = $request->query('period', 'today');
+        $start = match ($period) {
+            'yesterday' => today()->subDay()->startOfDay(),
+            '7days' => today()->subDays(6)->startOfDay(),
+            'month' => today()->startOfMonth(),
+            default => today()->startOfDay(),
+        };
+        $end = $period === 'yesterday' ? today()->subDay()->endOfDay() : now();
+
+        $orders = $this->scopedOrders($user)
+            ->whereBetween('created_at', [$start, $end])
+            ->get(['id', 'order_status', 'payment_method', 'payment_status', 'total_amount']);
+
+        $totalOrders = $orders->count();
+        $successful = $orders->whereIn('order_status', ['delivered', 'served']);
+        $cancelled = $orders->where('order_status', 'cancelled');
+        $active = $orders->whereIn('order_status', ['pending', 'accepted', 'preparing', 'ready', 'dispatched']);
+
+        $totalRevenue = (float) $successful->sum('total_amount');
+        $successfulCount = $successful->count();
+        $cancelledCount = $cancelled->count();
+        $avgOrderValue = $successfulCount > 0 ? round($totalRevenue / $successfulCount, 2) : 0.0;
+        $fulfilmentRate = $totalOrders > 0 ? round(($successfulCount / $totalOrders) * 100, 1) : 0.0;
+        $cancellationRate = $totalOrders > 0 ? round(($cancelledCount / $totalOrders) * 100, 1) : 0.0;
+
+        $paymentBreakdown = $orders->groupBy(fn ($o) => strtolower((string) ($o->payment_method ?: 'cod')))
+            ->map(fn ($group, $method) => [
+                'method' => strtoupper($method),
+                'count' => $group->count(),
+                'amount' => round((float) $group->sum('total_amount'), 2),
+            ])
+            ->values();
+
+        return $this->ok([
+            'period' => $period,
+            'total_revenue' => round($totalRevenue, 2),
+            'total_orders' => $totalOrders,
+            'successful_orders' => $successfulCount,
+            'cancelled_orders' => $cancelledCount,
+            'active_orders' => $active->count(),
+            'avg_order_value' => $avgOrderValue,
+            'fulfilment_rate' => $fulfilmentRate,
+            'cancellation_rate' => $cancellationRate,
+            'payment_breakdown' => $paymentBreakdown,
+        ]);
     }
 
     public function orders(Request $request): JsonResponse
@@ -813,15 +873,31 @@ class StaffController extends Controller
 
     private function formatUser(User $user): array
     {
+        $branch = $user->branch_id ? Branch::find($user->branch_id) : null;
+        $restaurant = $user->restaurant_id
+            ? \App\Models\Restaurant::find($user->restaurant_id)
+            : ($branch?->restaurant_id ? \App\Models\Restaurant::find($branch->restaurant_id) : null);
+
+        $hours = ($branch?->opening_time && $branch?->closing_time)
+            ? substr((string) $branch->opening_time, 0, 5) . ' - ' . substr((string) $branch->closing_time, 0, 5)
+            : (($restaurant?->opening_time && $restaurant?->closing_time)
+                ? substr((string) $restaurant->opening_time, 0, 5) . ' - ' . substr((string) $restaurant->closing_time, 0, 5)
+                : 'Hours not set');
+
         return [
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'roles' => $user->getRoleNames()->values(),
-            'restaurant_id' => $user->restaurant_id,
+            'restaurant_id' => $user->restaurant_id ?? $restaurant?->id,
+            'restaurant_name' => $restaurant?->name ?? 'The Stove Club',
             'branch_id' => $user->branch_id,
-            'branch_name' => Branch::find($user->branch_id)?->name,
+            'branch_name' => $branch?->name,
+            'branch_phone' => $branch?->phone ?? $restaurant?->phone,
+            'branch_address' => $branch?->address ?? $restaurant?->address,
+            'operating_hours' => $hours,
+            'is_closed' => (bool) ($branch?->is_closed ?? $restaurant?->is_closed ?? false),
             'is_online' => (bool) $user->is_online,
         ];
     }

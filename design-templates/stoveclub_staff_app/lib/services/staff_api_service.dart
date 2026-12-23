@@ -115,6 +115,11 @@ class StaffApiService {
     return Map<String, dynamic>.from(res.data['data'] as Map);
   }
 
+  Future<Map<String, dynamic>> getReports({String period = 'today'}) async {
+    final res = await _dio.get('/staff/reports', queryParameters: {'period': period});
+    return Map<String, dynamic>.from(res.data['data'] as Map);
+  }
+
   Future<List<StaffOrder>> getOrders({String? status, String? type}) async {
     final res = await _dio.get('/staff/orders', queryParameters: {
       if (status != null) 'status': status,

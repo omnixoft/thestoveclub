@@ -5,8 +5,13 @@ class StaffUser {
   final String? phone;
   final List<String> roles;
   final String? restaurantId;
+  final String? restaurantName;
   final int? branchId;
   final String? branchName;
+  final String? branchPhone;
+  final String? branchAddress;
+  final String? operatingHours;
+  final bool isClosed;
   final bool isOnline;
 
   StaffUser({
@@ -16,8 +21,13 @@ class StaffUser {
     this.phone,
     required this.roles,
     this.restaurantId,
+    this.restaurantName,
     this.branchId,
     this.branchName,
+    this.branchPhone,
+    this.branchAddress,
+    this.operatingHours,
+    this.isClosed = false,
     required this.isOnline,
   });
 
@@ -31,8 +41,13 @@ class StaffUser {
       phone: json['phone']?.toString(),
       roles: (json['roles'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
       restaurantId: json['restaurant_id']?.toString(),
+      restaurantName: json['restaurant_name']?.toString(),
       branchId: (json['branch_id'] as num?)?.toInt(),
       branchName: json['branch_name']?.toString(),
+      branchPhone: json['branch_phone']?.toString(),
+      branchAddress: json['branch_address']?.toString(),
+      operatingHours: json['operating_hours']?.toString(),
+      isClosed: json['is_closed'] == true || json['is_closed'] == 1,
       isOnline: json['is_online'] == true || json['is_online'] == 1,
     );
   }
