@@ -343,7 +343,7 @@ class _LocationSheetState extends State<LocationSheet> {
           child: _loadingAreas
               ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
               : _city == null
-                  ? const Center(child: Text('Pehle city select karein', style: TextStyle(color: AppTheme.textSecondary)))
+                  ? const Center(child: Text('Please select a city first', style: TextStyle(color: AppTheme.textSecondary)))
                   : _filteredAreas.isEmpty
                       ? const Center(child: Text('No area found', style: TextStyle(color: AppTheme.textSecondary)))
                       : ListView.builder(

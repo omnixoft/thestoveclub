@@ -38,7 +38,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           setState(() {
             _orders = list;
             _loading = false;
-            _error = list.isEmpty ? 'Abhi tak koi order nahi.' : null;
+            _error = list.isEmpty ? 'No orders yet.' : null;
           });
         }
         return;
@@ -49,7 +49,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (profile.phone.trim().isEmpty) {
       setState(() {
         _loading = false;
-        _error = 'Profile mein phone number save karein taake orders dikhein.';
+        _error = 'Save your phone number in Profile to view your orders.';
         _orders = [];
       });
       return;
@@ -82,7 +82,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             _orders = summaries;
             _loading = false;
             _error = summaries.isEmpty
-                ? 'Abhi tak koi order nahi, ya pehle wale orders sync nahi hue.'
+                ? 'No orders found yet, or previous orders have not synced.'
                 : null;
           });
         }
@@ -141,7 +141,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           ? const AppEmptyState(
               icon: Icons.receipt_long_outlined,
               title: 'No orders yet',
-              subtitle: 'Apna pehla order place karein — yahan dikhega',
+              subtitle: 'Place your first order — it will appear here',
             )
           : RefreshIndicator(
               onRefresh: _load,

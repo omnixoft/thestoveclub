@@ -82,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
         body: AppEmptyState(
           icon: Icons.wifi_off_rounded,
           title: 'Connection issue',
-          subtitle: 'API se connect nahi ho saka. Internet check karein.',
+          subtitle: 'Could not connect to the server. Check your internet or Server Settings.\n\nDetails: $_error',
           actionLabel: 'Retry',
           onAction: _loadHome,
         ),
