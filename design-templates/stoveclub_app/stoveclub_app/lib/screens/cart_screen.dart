@@ -202,7 +202,7 @@ class CartScreen extends StatelessWidget {
                     if (!cart.hasLocation) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Pehle location select karein'),
+                          content: Text('Please select your location first'),
                           behavior: SnackBarBehavior.floating,
                         ),
                       );

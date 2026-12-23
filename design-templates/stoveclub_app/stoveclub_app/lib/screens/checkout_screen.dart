@@ -179,7 +179,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) return 'Required';
                         if (v.trim().length < 10)
-                          return 'Valid phone enter karein';
+                          return 'Please enter a valid phone number';
                         return null;
                       },
                     ),

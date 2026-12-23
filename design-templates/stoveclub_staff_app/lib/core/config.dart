@@ -4,7 +4,7 @@ class StaffConfig {
   /// or pass --dart-define=API_BASE_URL=http://<LAPTOP-IP>:8000.
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000',
+    defaultValue: 'https://thestoveclub.com.pk',
   );
   static const String serverOverrideKey = 'api_base_url_override';
   static const String appName = 'The Stove Club Staff';

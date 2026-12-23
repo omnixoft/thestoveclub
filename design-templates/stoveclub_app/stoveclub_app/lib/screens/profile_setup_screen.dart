@@ -78,7 +78,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Pehli dafa apna naam, phone aur address save karein — baad mein edit bhi kar sakte ho.',
+                'Save your name, phone, and address once — you can edit them anytime later.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppTheme.textSecondary),
               ),
@@ -100,7 +100,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     decoration: const InputDecoration(labelText: 'Phone Number *'),
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) return 'Phone required';
-                      if (v.trim().length < 10) return 'Valid phone enter karein';
+                      if (v.trim().length < 10) return 'Please enter a valid phone number';
                       return null;
                     },
                   ),
