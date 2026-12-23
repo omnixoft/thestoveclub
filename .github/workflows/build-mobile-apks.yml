@@ -47,7 +47,7 @@ jobs:
           flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build live-data debug APK
-        run: flutter build apk --debug --dart-define=API_BASE_URL=https://thestoveclub.com.pk
+        run: flutter build apk --debug --dart-define=API_BASE_URL=https://restuarant.hayviral.com
 
       - name: Upload Staff APK artifact
         uses: actions/upload-artifact@v4

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../providers/staff_auth_provider.dart';
 import '../../services/staff_api_service.dart';
@@ -108,7 +109,7 @@ class _StoreTabState extends State<StoreTab> {
               const Divider(height: 1),
               _infoTile(Icons.location_on_outlined, 'Address', user?.branchAddress ?? 'Not specified'),
               const Divider(height: 1),
-              _infoTile(Icons.language, 'Live Website Portal', 'https://thestoveclub.com.pk', isLink: true),
+              _infoTile(Icons.language, 'Live Website Portal', StaffConfig.apiBaseUrl, isLink: true),
             ],
           ),
         ),
