@@ -62,6 +62,7 @@ Route::middleware([MobileApiCors::class])->prefix('v1')->group(function () {
         Route::prefix('staff')->group(function () {
             Route::get('/me', [StaffController::class, 'me']);
             Route::get('/dashboard', [StaffController::class, 'dashboard']);
+            Route::get('/reports', [StaffController::class, 'reports']);
             Route::get('/orders', [StaffController::class, 'orders']);
             Route::post('/orders', [StaffController::class, 'createOrder']);
             Route::get('/orders/{id}', [StaffController::class, 'order']);
