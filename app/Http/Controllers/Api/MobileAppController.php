@@ -407,7 +407,7 @@ class MobileAppController extends Controller
             'sold_out_branches' => $product->soldOutBranches->pluck('id'),
             'veg_nonveg' => $product->veg_nonveg ?? null,
             'is_available' => (bool) $product->is_available,
-            'variants' => $this->normalizeVariants($product->variants),
+            'variants' => $product->sizes(),
             'options' => is_array($product->options) ? array_values($product->options) : [],
             'addons' => collect($product->addons)->map(fn ($a) => [
                 'id' => (int) $a->id,
@@ -415,24 +415,6 @@ class MobileAppController extends Controller
                 'price' => (float) $a->price,
             ])->values()->all(),
         ];
-    }
-
-    private function normalizeVariants(mixed $variants): array
-    {
-        if (! is_array($variants)) {
-            return [];
-        }
-
-        return array_values(array_map(function ($variant) {
-            if (! is_array($variant)) {
-                return $variant;
-            }
-
-            return [
-                'name' => (string) ($variant['name'] ?? ''),
-                'price' => (float) ($variant['price'] ?? 0),
-            ];
-        }, $variants));
     }
 
     private function imageUrl(?string $relativePath): ?string

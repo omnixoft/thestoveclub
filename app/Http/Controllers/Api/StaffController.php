@@ -413,7 +413,7 @@ class StaffController extends Controller
                 'image' => $p->image ? asset('public/restaurant_images/product/'.$p->image) : null,
                 'category_id' => $p->category_id,
                 'is_available' => $p->is_available && ! $p->isSoldOutAt($user->branch_id),
-                'variants' => is_array($p->variants) ? array_values($p->variants) : [],
+                'variants' => $p->sizes(),
                 'options' => is_array($p->options) ? array_values($p->options) : [],
                 'addons' => collect($p->addons)->map(fn ($a) => [
                     'id' => $a->id, 'name' => $a->name, 'price' => (float) $a->price,

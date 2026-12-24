@@ -475,6 +475,20 @@ class QaReportFixesTest extends TestCase
         $this->web('super-admin')->postJson('/Role/store', ['edit_id' => $role->id, 'name' => 'Restaurant', 'condition_dashboards' => 2])->assertJsonStructure(['success']);
     }
 
+    public function test_sizes_saved_by_the_admin_form_reach_the_apps_as_numbers(): void
+    {
+        $this->saveDish(['name' => 'Mandi', 'variant_name' => ['Half', 'Full'], 'variant_price' => ['1700', '3100']])->assertJsonStructure(['success']);
+
+        foreach ([$this->app('waiter', 'GET', 'menu'), $this->getJson('/api/v1/home')] as $menu) {
+            $size = collect($menu->json('data.products'))->firstWhere('name', 'Mandi')['variants'][0];
+            $this->assertSame('Half', $size['name']);
+            $this->assertIsNotString($size['price']);
+        }
+        $id = Product::where('name', 'Mandi')->value('id');
+        $this->app('branch-cashier', 'POST', 'orders', ['order_type' => 'takeaway', 'items' => [['product_id' => $id, 'qty' => 1, 'variant' => ['name' => 'Full', 'price' => 1]]]])
+            ->assertCreated()->assertJsonPath('data.total', 3100);
+    }
+
     public function test_remove_takes_the_whole_line_out_of_the_cart(): void
     {
         $this->postJson('/cart/add', ['id' => $this->dish, 'name' => 'Karahi', 'price' => 1000, 'quantity' => 3, 'restaurant_id' => $this->restaurantId])->assertJsonPath('cartCount', 3);

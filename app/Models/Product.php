@@ -77,6 +77,15 @@ class Product extends Model
         WebsiteCache::clearHomepage($this->restaurant_id);
     }
 
+    /** Sizes for the apps. The admin form saves prices as text ("1100"), but the apps need numbers. */
+    public function sizes(): array
+    {
+        return collect($this->variants)->map(fn ($v) => [
+            'name' => (string) ($v['name'] ?? ''),
+            'price' => (float) ($v['price'] ?? 0),
+        ])->values()->all();
+    }
+
     /** Smallest price a customer can pay for this dish. */
     public function startingPrice(): float
     {
