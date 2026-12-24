@@ -27,8 +27,6 @@ Route::middleware([MobileApiCors::class])->prefix('v1')->group(function () {
     // Guest ordering + tracking (rate limited against abuse/enumeration)
     Route::post('/orders', [MobileAppController::class, 'placeOrder'])
         ->middleware('throttle:20,1');
-    Route::get('/orders', [MobileAppController::class, 'ordersByPhone'])
-        ->middleware('throttle:30,1');
     Route::get('/orders/track/{orderId}', [MobileAppController::class, 'trackOrder'])
         ->middleware('throttle:60,1');
     Route::post('/reviews', [EngagementController::class, 'storeReview'])

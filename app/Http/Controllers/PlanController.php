@@ -19,7 +19,7 @@ class PlanController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required',
-            'price_monthly' => 'required|numeric',
+            'price_monthly' => 'required|numeric|min:0|max:999999',
             // 'price_yearly' => 'required|numeric',
             // 'order_limit' => 'nullable|integer',
             // 'max_branches' => 'nullable|integer',

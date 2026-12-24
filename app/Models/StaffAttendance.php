@@ -35,6 +35,12 @@ class StaffAttendance extends Model
         ];
     }
 
+    /** Checked in and not out yet. A shift may run past midnight; a forgotten one stops counting after 18 hours. */
+    public function scopeOnDuty($query)
+    {
+        return $query->whereNotNull('check_in_at')->whereNull('check_out_at')->where('check_in_at', '>=', now()->subHours(18));
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../models/staff_models.dart';
 import '../../services/staff_api_service.dart';
+import '../../widgets/staff_common_widgets.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -21,12 +22,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
     try {
       final res = await StaffApiService.instance.getNotifications();
       if (mounted) setState(() => _items = res.items);
-    } catch (_) {} finally {
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _markRead(Future<void> Function() action) async {
+    try {
+      await action();
+      await _load();
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 
@@ -36,13 +47,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
-          TextButton(
-            onPressed: () async {
-              await StaffApiService.instance.markAllNotificationsRead();
-              await _load();
-            },
-            child: const Text('Mark all read', style: TextStyle(color: StaffTheme.gold)),
-          ),
+          if (_items.any((n) => n.isUnread))
+            TextButton(
+              onPressed: () => _markRead(StaffApiService.instance.markAllNotificationsRead),
+              child: const Text('Mark all read'),
+            ),
+          const SizedBox(width: 6),
         ],
       ),
       body: RefreshIndicator(
@@ -50,36 +60,54 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _items.isEmpty
-                ? ListView(
-                    children: const [
-                      SizedBox(height: 120),
-                      Center(child: Text('No notifications yet.')),
-                    ],
+                ? const EmptyState(
+                    icon: Icons.notifications_none_rounded,
+                    title: 'No notifications yet',
+                    body: 'New orders and updates will show up here.',
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(14),
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
                     itemCount: _items.length,
-                    itemBuilder: (_, i) {
-                      final n = _items[i];
-                      return Card(
-                        color: n.isUnread ? StaffTheme.sage : StaffTheme.surface,
-                        child: ListTile(
-                          leading: Icon(
-                            n.isUnread ? Icons.notifications_active : Icons.notifications_none,
-                            color: n.isUnread ? StaffTheme.gold : StaffTheme.textSecondary,
-                          ),
-                          title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                          subtitle: Text(n.body),
-                          onTap: () async {
-                            if (n.isUnread) {
-                              await StaffApiService.instance.markNotificationRead(n.id);
-                              await _load();
-                            }
-                          },
-                        ),
-                      );
-                    },
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) => _tile(_items[i]),
                   ),
+      ),
+    );
+  }
+
+  Widget _tile(AppNotificationModel n) {
+    return Material(
+      color: n.isUnread ? StaffTheme.surface : StaffTheme.surface.withValues(alpha: 0.5),
+      borderRadius: StaffTheme.radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: n.isUnread ? () => _markRead(() => StaffApiService.instance.markNotificationRead(n.id)) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(n.title, style: sans(15, weight: n.isUnread ? FontWeight.w700 : FontWeight.w500)),
+                    const SizedBox(height: 2),
+                    Text(n.body, style: sans(14, color: StaffTheme.textSecondary, height: 1.4)),
+                  ],
+                ),
+              ),
+              if (n.isUnread)
+                Container(
+                  width: 10,
+                  height: 10,
+                  margin: const EdgeInsets.only(left: 12, top: 5),
+                  decoration: const BoxDecoration(color: StaffTheme.ember, shape: BoxShape.circle),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

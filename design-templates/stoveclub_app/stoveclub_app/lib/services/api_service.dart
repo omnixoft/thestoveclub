@@ -232,7 +232,12 @@ class ApiService {
 
   Future<Map<String, dynamic>> placeOrder(Map<String, dynamic> payload) async {
     try {
-      final res = await _dio.post('/api/v1/orders', data: payload);
+      // Signed in, so the order shows up under My Orders.
+      final res = await _dio.post(
+        '/api/v1/orders',
+        data: payload,
+        options: await _authOptions(),
+      );
       return asMap(res.data);
     } on DioException catch (e) {
       final data = e.response?.data;
@@ -274,29 +279,6 @@ class ApiService {
       throw Exception(data['message'] ?? 'Order not found');
     }
     return asMap(data['data']);
-  }
-
-  Future<List<OrderSummary>> getOrdersByPhone(String phone) async {
-    try {
-      final res = await _dio.get(
-        '/api/v1/orders',
-        queryParameters: {'phone': phone},
-      );
-      final data = asMap(res.data);
-      if (data['success'] != true) {
-        throw Exception(data['message'] ?? 'Failed to load orders');
-      }
-      return asList(
-        data['data'],
-      ).whereType<Map>().map((e) => OrderSummary.fromJson(asMap(e))).toList();
-    } on DioException catch (e) {
-      throw Exception(
-        e.response?.data is Map
-            ? (asMap(e.response!.data)['message']?.toString() ??
-                  'Orders API unavailable')
-            : 'Orders API unavailable',
-      );
-    }
   }
 
   Future<OrderSummary?> getOrderSummary(String orderId, {String? phone}) async {

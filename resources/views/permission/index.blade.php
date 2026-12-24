@@ -70,7 +70,7 @@
                                                         <a href="#" class="btn btn-danger shadow btn-xs sharp"
                                                                 data-url="{{ route('delete.permission', $item->id) }}"
                                                                 data-msg="Are you sure you want to delete this District"
-                                                                data-method="get" onclick="logoutAndDeleteFunction(this)"><i
+                                                                data-method="DELETE" onclick="logoutAndDeleteFunction(this)"><i
                                                                     class="fa fa-trash"></i></a>
                                                     </div>
                                                 </td>

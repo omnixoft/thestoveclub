@@ -64,7 +64,7 @@ trait InteractsWithStaff
             return;
         }
 
-        $users = User::role($roles, 'web')
+        $users = User::withRole($roles)
             ->when($restaurantId, fn ($q) => $q->where('restaurant_id', $restaurantId))
             ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
             ->where(fn ($q) => $q->whereNull('status')->orWhere('status', 'active'))

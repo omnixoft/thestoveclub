@@ -25,7 +25,6 @@ function logoutAndDeleteFunction(e) {
         if (result.isConfirmed) {
             yourFunction(url,method);
         } else {
-            swal("Your account is safe!");
         }
     });
 
@@ -48,7 +47,7 @@ function yourFunction(url,method) {
                 }
             },
             error: function(xhr, status, error) {
-                // Handle errors
+                ajaxErrorHandling(xhr, 'Something went wrong');
             }
         });
     }

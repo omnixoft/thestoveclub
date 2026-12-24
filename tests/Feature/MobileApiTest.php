@@ -23,7 +23,7 @@ class MobileApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Carbon::setTestNow(Carbon::parse('2026-12-21 12:00:00', 'Asia/Karachi'));
+        Carbon::setTestNow(Carbon::parse('2026-12-21 12:00:00', 'Asia/Karachi')->utc());
 
         $this->restaurantId = (string) Str::uuid();
         DB::table('restaurants')->insert([
@@ -101,15 +101,23 @@ class MobileApiTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_areas_coords_and_guest_order_history_routes_exist(): void
+    public function test_orders_cannot_be_looked_up_by_phone_number(): void
     {
         $this->getJson('/api/v1/areas-coords')
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Gulshan');
 
-        $this->getJson('/api/v1/orders?phone=03001234567')
-            ->assertOk()
-            ->assertJsonPath('success', true);
+        $this->getJson('/api/v1/orders?phone=03001234567')->assertStatus(405);
+    }
+
+    public function test_opening_time_without_leading_zero_is_understood(): void
+    {
+        DB::table('branches')->update(['opening_time' => '9:00', 'closing_time' => '02:00']);
+
+        foreach (['17:47' => true, '01:30' => true, '08:59' => false, '02:01' => false] as $time => $open) {
+            Carbon::setTestNow(Carbon::parse("2026-12-23 $time:00", 'Asia/Karachi')->utc());
+            $this->getJson('/api/v1/restaurant')->assertJsonPath('data.is_accepting_orders', $open);
+        }
     }
 
     public function test_order_totals_are_recalculated_on_the_server(): void

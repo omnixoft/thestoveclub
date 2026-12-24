@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter/services.dart';
 import '../core/theme.dart';
-import '../providers/staff_auth_provider.dart';
-import '../widgets/staff_common_widgets.dart';
 import 'tabs/dashboard_tab.dart';
 import 'tabs/menu_tab.dart';
 import 'tabs/orders_tab.dart';
@@ -17,169 +15,100 @@ class RoleRouterShell extends StatefulWidget {
 }
 
 class _RoleRouterShellState extends State<RoleRouterShell> {
-  int _tabIndex = 0;
-  String? _ordersInitialFilter;
-  int _refreshTick = 0;
+  int _tab = 0;
+  String? _ordersFilter;
 
-  static const _titles = [
-    'Restaurant Dashboard',
-    'Live Orders',
-    'Sales & Reports',
-    'Menu & Products',
-    'Store Settings',
+  static const _tabs = [
+    (Icons.home_outlined, Icons.home_rounded, 'Home'),
+    (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Orders'),
+    (Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'Reports'),
+    (Icons.restaurant_outlined, Icons.restaurant_rounded, 'Menu'),
+    (Icons.storefront_outlined, Icons.storefront_rounded, 'Store'),
   ];
 
-  void _goToOrders([String? filter]) {
+  void _open(int tab, {String? ordersFilter}) {
     setState(() {
-      _ordersInitialFilter = filter;
-      _tabIndex = 1;
+      _tab = tab;
+      _ordersFilter = ordersFilter;
     });
-  }
-
-  void _goToTab(int index) {
-    setState(() => _tabIndex = index);
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<StaffAuthProvider>();
-    final user = auth.user;
-    final isAccepting = !(user?.isClosed ?? false);
+    final page = switch (_tab) {
+      0 => DashboardTab(
+          onNavigateTab: _open,
+          onNavigateOrders: ([filter]) => _open(1, ordersFilter: filter),
+        ),
+      1 => OrdersTab(initialFilter: _ordersFilter),
+      2 => const ReportsTab(),
+      3 => const MenuTab(),
+      _ => const StoreTab(),
+    };
 
-    final pages = [
-      DashboardTab(
-        key: ValueKey('dash_$_refreshTick'),
-        onNavigateTab: _goToTab,
-        onNavigateOrders: _goToOrders,
-      ),
-      OrdersTab(
-        key: ValueKey('orders_${_refreshTick}_$_ordersInitialFilter'),
-        initialFilter: _ordersInitialFilter,
-      ),
-      ReportsTab(key: ValueKey('reports_$_refreshTick')),
-      MenuTab(key: ValueKey('menu_$_refreshTick')),
-      StoreTab(key: ValueKey('store_$_refreshTick')),
-    ];
-
-    return Scaffold(
-      backgroundColor: StaffTheme.cream,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(64),
-        child: Container(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // White status bar icons over the dark Home header.
+      value: _tab == 0 ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        body: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: KeyedSubtree(
+            key: ValueKey(_tab),
+            child: _tab == 0 ? page : SafeArea(bottom: false, child: page),
+          ),
+        ),
+        bottomNavigationBar: Material(
           color: StaffTheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          clipBehavior: Clip.antiAlias,
           child: SafeArea(
-            bottom: false,
-            child: Container(
-              height: 64,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: StaffTheme.border)),
-              ),
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
               child: Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: StaffTheme.radius,
-                    child: Image.asset('assets/logo.jpg', width: 34, height: 34, fit: BoxFit.cover),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 28,
-                    margin: const EdgeInsets.symmetric(horizontal: 10),
-                    color: StaffTheme.border,
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _titles[_tabIndex],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: StaffTheme.ink),
-                        ),
-                        Text(
-                          user?.name ?? 'Staff',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: StaffTheme.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: (isAccepting ? StaffTheme.deepGreen : StaffTheme.danger).withValues(alpha: 0.08),
-                      borderRadius: StaffTheme.radius,
-                      border: Border.all(
-                        color: (isAccepting ? StaffTheme.deepGreen : StaffTheme.danger).withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: isAccepting ? StaffTheme.deepGreen : StaffTheme.danger,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          isAccepting ? 'ONLINE' : 'OFFLINE',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: isAccepting ? StaffTheme.deepGreen : StaffTheme.danger,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const NotificationBellAction(),
-                  IconButton(
-                    tooltip: 'Refresh',
-                    icon: const Icon(Icons.refresh, color: StaffTheme.ink),
-                    onPressed: () {
-                      setState(() => _refreshTick++);
-                      auth.refreshUnreadCount();
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'Sign Out',
-                    icon: const Icon(Icons.logout, color: StaffTheme.danger),
-                    onPressed: () => auth.logout(),
-                  ),
+                  for (final (i, tab) in _tabs.indexed) Expanded(child: _navItem(i, tab)),
                 ],
               ),
             ),
           ),
         ),
       ),
-      body: pages[_tabIndex],
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: StaffTheme.border)),
-        ),
-        child: NavigationBar(
-          backgroundColor: StaffTheme.surface,
-          selectedIndex: _tabIndex,
-          indicatorColor: StaffTheme.gold.withValues(alpha: 0.22),
-          onDestinationSelected: (i) => setState(() {
-            if (i != 1) _ordersInitialFilter = null;
-            _tabIndex = i;
-          }),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded, color: StaffTheme.ink), label: 'Dashboard'),
-            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long, color: StaffTheme.ink), label: 'Orders'),
-            NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart, color: StaffTheme.ink), label: 'Reports'),
-            NavigationDestination(icon: Icon(Icons.restaurant_outlined), selectedIcon: Icon(Icons.restaurant, color: StaffTheme.ink), label: 'Menu'),
-            NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront, color: StaffTheme.ink), label: 'Store'),
-          ],
+    );
+  }
+
+  Widget _navItem(int index, (IconData, IconData, String) tab) {
+    final (icon, activeIcon, label) = tab;
+    final on = index == _tab;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: InkWell(
+        onTap: () => _open(index),
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 54,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: on ? StaffTheme.pine : StaffTheme.pine.withValues(alpha: 0),
+                  borderRadius: BorderRadius.circular(17),
+                ),
+                child: Icon(on ? activeIcon : icon, size: 22, color: on ? StaffTheme.gold : StaffTheme.textSecondary),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                style: sans(12, weight: FontWeight.w600, color: on ? StaffTheme.pine : StaffTheme.textSecondary),
+              ),
+            ],
+          ),
         ),
       ),
     );

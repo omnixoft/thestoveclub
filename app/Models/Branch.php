@@ -4,9 +4,12 @@ namespace App\Models;
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Branch extends Model
 {
+    use SoftDeletes;
+
     public function restaurant()
     {
         return $this->belongsTo(Restaurant::class);
@@ -82,6 +85,8 @@ class Branch extends Model
     {
         $open = $this->opening_time ?: '19:00:00';
         $close = $this->closing_time ?: '02:00:00';
+        // Compared as text, so "9:00" must become "09:00:00".
+        [$open, $close] = [date('H:i:s', strtotime($open)), date('H:i:s', strtotime($close))];
         $now = Carbon::now('Asia/Karachi')->format('H:i:s');
 
         if ($open < $close) {
@@ -94,6 +99,18 @@ class Branch extends Model
     public function isCurrentlyOpen(): bool
     {
         return ! $this->is_closed && $this->isWithinOperatingHours();
+    }
+
+    /** Why customers cannot order from this branch right now, or null when they can. */
+    public function closedMessage(): ?string
+    {
+        if ($this->is_closed) {
+            return $this->close_reason ?: "{$this->name} is temporarily closed.";
+        }
+
+        return $this->isWithinOperatingHours()
+            ? null
+            : "{$this->name} is currently closed. Ordering hours: {$this->formattedHours()}.";
     }
 
     public function formattedHours(): string

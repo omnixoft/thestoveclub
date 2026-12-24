@@ -6,7 +6,29 @@ use Illuminate\Database\Eloquent\Model;
 
 class Order extends Model
 {
+    /** Statuses that count as a completed sale. */
+    public const FINISHED = ['delivered', 'served'];
+
+    /** Names shown in reports for the stored payment methods. */
+    public const METHOD_LABELS = ['cod' => 'Cash', 'Cash' => 'Cash', 'card' => 'Card', 'online' => 'Online', 'other' => 'Other'];
+
     protected $guarded = []; // Sab allowed hai
+
+    public function scopeCompleted($query)
+    {
+        return $query->whereIn('order_status', self::FINISHED);
+    }
+
+    public function scopeUnfinished($query)
+    {
+        return $query->whereNotIn('order_status', [...self::FINISHED, 'cancelled']);
+    }
+
+    /** Food already given, money still to collect. */
+    public function scopeAwaitingPayment($query)
+    {
+        return $query->completed()->where('payment_status', 'unpaid');
+    }
 
     public function items()
     {
@@ -33,7 +55,7 @@ class Order extends Model
     public function branch()
     {
         // Agar aapke orders table mein 'branch_id' ka column hai
-        return $this->belongsTo(Branch::class, 'branch_id');
+        return $this->belongsTo(Branch::class, 'branch_id')->withTrashed();
     }
 
     public function area()

@@ -216,7 +216,8 @@ function deleteAllCookie(reload = true)
 		}else if(attrName === "direction" || attrName === "nav_headerbg" || attrName === "headerbg"){
 		}else if(attrName === "sidebar_style" || attrName === "sidebar_position" || attrName === "header_position" || attrName === "typography" || attrName === "theme_version" ){
 			if(item.value === "cairo" || item.value === "full" || item.value === "fixed"|| item.value === "light"){return false}
-			document.getElementById(attrName).value = item.value;				
+			var control = document.getElementById(attrName);
+			if(control){ control.value = item.value; }
 		}else if(attrName === "layout"){
 			if(item.value === "vertical"){return false}
 			document.getElementById("theme_layout").value = item.value;		

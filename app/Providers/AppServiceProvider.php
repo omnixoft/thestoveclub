@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Branch;
 use App\Models\Restaurant;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Paginator::useBootstrap();
+
+        View::composer('restourent.website.layouts.app', fn ($view) => $view->with(
+            'siteHours', Branch::orderBy('id')->first()?->formattedHours()
+        ));
 
         // Runs for every view and partial, so look each restaurant's logo up only once.
         $logos = [];

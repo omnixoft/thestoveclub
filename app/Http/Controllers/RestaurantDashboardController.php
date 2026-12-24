@@ -9,6 +9,7 @@ use App\Models\City;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Restaurant;
+use App\Support\BusinessDay;
 use App\Support\WebsiteCache;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -28,79 +29,38 @@ class RestaurantDashboardController extends Controller
             return redirect()->route('branch.dashboard');
         }
 
-        $restaurant_id = $user->restaurant_id;
+        $restaurant = Restaurant::findOrFail($user->restaurant_id);
+        $orders = fn () => Order::visibleTo($user);
+        $total_revenue = $orders()->completed()->sum('total_amount');
 
-        // Restaurant ka data fetch karein (Opening/Closing time aur is_closed ke liye)
-        $restaurant = Restaurant::find($restaurant_id);
-        // 1. Basic Counts
-        $total_branches = Branch::where('restaurant_id', $restaurant_id)->count();
-        $total_products = Product::where('restaurant_id', $restaurant_id)->count();
-        $total_categories = Category::where('restaurant_id', $restaurant_id)->count();
-        $total_cities = City::where('restaurant_id', $restaurant_id)->count();
-        $total_areas = Area::where('restaurant_id', $restaurant_id)->count();
-
-        // 2. Revenue & Orders (include orders via branches if restaurant_id missing on old rows)
-        $branchIds = Branch::where('restaurant_id', $restaurant_id)->pluck('id');
-        $baseQuery = Order::where(function ($q) use ($restaurant_id, $branchIds) {
-            $q->where('restaurant_id', $restaurant_id)
-                ->orWhereIn('branch_id', $branchIds);
-        });
-
-        $total_revenue = (clone $baseQuery)->where('order_status', 'delivered')->sum('total_amount');
-        $total_loss = (clone $baseQuery)->where('order_status', 'cancelled')->sum('total_amount');
-        $total_orders_count = (clone $baseQuery)->where('order_status', 'delivered')->count();
-
-        // Shopify Style Metric: Average Order Value
-        $avg_order_value = $total_orders_count > 0 ? ($total_revenue / $total_orders_count) : 0;
-
-        // 3. Order Composition (Delivery vs Takeaway)
-        $delivery_count = (clone $baseQuery)->where('order_type', 'delivery')->count();
-        $takeaway_count = (clone $baseQuery)->where('order_type', 'takeaway')->count();
-        $total_orders = $delivery_count + $takeaway_count;
-
-        $delivery_percent = $total_orders > 0 ? round(($delivery_count / $total_orders) * 100) : 0;
-        $takeaway_percent = $total_orders > 0 ? round(($takeaway_count / $total_orders) * 100) : 0;
-
-        // 4. Activity & Lists
-        $recent_orders = (clone $baseQuery)->latest()->paginate(10);
-        $active_branches = Branch::where('restaurant_id', $restaurant_id)->latest()->limit(5)->get();
-
-        // 5. Chart Data (Last 7 Days)
         $salesData = [];
         $days = [];
         for ($i = 6; $i >= 0; $i--) {
-            $date = Carbon::now()->subDays($i)->format('Y-m-d');
-            $days[] = Carbon::now()->subDays($i)->format('D');
-            $salesData[] = (clone $baseQuery)->whereDate('created_at', $date)
-                ->where('order_status', 'delivered')->sum('total_amount');
+            $date = Carbon::parse(BusinessDay::today())->subDays($i);
+            $days[] = $date->format('D');
+            $salesData[] = $orders()->completed()->whereBetween('created_at', BusinessDay::range($date->toDateString()))->sum('total_amount');
         }
-        // Branch-wise Sales (Only Delivered)
-        $branchSales = Order::selectRaw('branch_id, SUM(total_amount) as total_revenue')
-            ->with('branch:id,name')
-            ->where(function ($q) use ($restaurant_id, $branchIds) {
-                $q->where('restaurant_id', $restaurant_id)
-                    ->orWhereIn('branch_id', $branchIds);
-            })
-            ->where('order_status', 'delivered')
-            ->groupBy('branch_id')
-            ->get();
 
-        $areaSales = Order::selectRaw('area_id, SUM(total_amount) as total_revenue')
-            ->with('area:id,name')
-            ->where(function ($q) use ($restaurant_id, $branchIds) {
-                $q->where('restaurant_id', $restaurant_id)
-                    ->orWhereIn('branch_id', $branchIds);
-            })
-            ->where('order_status', 'delivered')
-            ->groupBy('area_id')
-            ->get();
-
-        // Ab sare variables compact mein pass ho jayenge
-        return view('restourent.restaurant_dashboards', compact('branchSales', 'areaSales', 'restaurant', 'user',
-            'total_branches', 'total_products', 'total_categories', 'total_revenue',
-            'total_loss', 'delivery_percent', 'takeaway_percent', 'salesData', 'days',
-            'recent_orders', 'avg_order_value', 'total_cities', 'total_areas', 'active_branches'
-        ));
+        return view('restourent.restaurant_dashboards', [
+            'restaurant' => $restaurant,
+            'user' => $user,
+            'total_branches' => Branch::where('restaurant_id', $restaurant->id)->count(),
+            'total_products' => Product::where('restaurant_id', $restaurant->id)->count(),
+            'total_categories' => Category::where('restaurant_id', $restaurant->id)->count(),
+            'total_cities' => City::where('restaurant_id', $restaurant->id)->count(),
+            'total_areas' => Area::where('restaurant_id', $restaurant->id)->count(),
+            'total_revenue' => $total_revenue,
+            'today_sale' => end($salesData),
+            'unpaid' => $orders()->awaitingPayment()->sum('total_amount'),
+            'avg_order_value' => $orders()->completed()->avg('total_amount') ?? 0,
+            'cancelled_amount' => $orders()->where('order_status', 'cancelled')->sum('total_amount'),
+            'type_counts' => $orders()->selectRaw('order_type, COUNT(*) as total')->groupBy('order_type')->orderByDesc('total')->pluck('total', 'order_type'),
+            'salesData' => $salesData,
+            'days' => $days,
+            'recent_orders' => $orders()->latest()->limit(10)->get(),
+            'branchSales' => $orders()->completed()->selectRaw('branch_id, SUM(total_amount) as total_revenue')->with('branch')->groupBy('branch_id')->get(),
+            'areaSales' => $orders()->completed()->selectRaw('area_id, SUM(total_amount) as total_revenue')->with('area:id,name')->groupBy('area_id')->orderByDesc('total_revenue')->get(),
+        ]);
     }
 
     /**
@@ -125,6 +85,7 @@ class RestaurantDashboardController extends Controller
             $restaurant->off_until = null;
         }
         $restaurant->save();
+        WebsiteCache::clearHomepage($restaurant->id);
 
         return response()->json([
             'status' => 'success',

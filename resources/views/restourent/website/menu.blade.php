@@ -40,11 +40,20 @@
             <h2>{{ $cat->name }}</h2>
             <div class="cat-rule"></div>
             <div class="menu-list">
+              @php
+                // Dishes without a sub category first, then each sub category in its own order.
+                $lastSub = null;
+                $catProducts = $catProducts->sortBy(fn ($d) => $d->subcategory ? [1, $d->subcategory->sort_order, $d->subcategory->name] : [0, 0, '']);
+              @endphp
               @foreach($catProducts as $dish)
+                @if($dish->subcategory && $lastSub !== $dish->subcategory_id)
+                  @php $lastSub = $dish->subcategory_id; @endphp
+                  <h3 class="menu-sub">{{ $dish->subcategory->name }}</h3>
+                @endif
                 <article class="dish" data-name="{{ $dish->name }}">
                   <div class="dish-head">
                     <h3>{{ $dish->name }}</h3>
-                    <div class="price">Rs. {{ number_format((float)$dish->price) }}</div>
+                    <div class="price">{{ $dish->variants ? 'from ' : '' }}Rs. {{ number_format($dish->startingPrice()) }}</div>
                   </div>
                   <div class="dish-foot">
                     <div>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Concerns\InteractsWithStaff;
 use App\Http\Controllers\Controller;
 use App\Models\StaffAttendance;
 use App\Models\User;
+use App\Support\BusinessDay;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class StaffAttendanceController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $today = now('Asia/Karachi')->toDateString();
+        $today = BusinessDay::today();
         $existing = StaffAttendance::where('user_id', $user->id)
             ->whereDate('attendance_date', $today)
             ->first();
@@ -38,7 +39,10 @@ class StaffAttendanceController extends Controller
 
         $status = 'present';
         if ($user->shift_start_time) {
-            $shiftStart = Carbon::parse($today.' '.$user->shift_start_time, 'Asia/Karachi');
+            $shiftStart = Carbon::parse($today.' '.$user->shift_start_time, BusinessDay::TZ);
+            if ($shiftStart->hour < BusinessDay::STARTS_AT) {
+                $shiftStart->addDay();
+            }
             if (now()->greaterThan($shiftStart->copy()->addMinutes(15))) {
                 $status = 'late';
             }
@@ -74,15 +78,13 @@ class StaffAttendanceController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $attendance = StaffAttendance::where('user_id', $user->id)
-            ->whereDate('attendance_date', now()->toDateString())
-            ->first();
-
-        if (! $attendance || ! $attendance->check_in_at) {
-            return $this->fail('You have not checked in today.', 422);
-        }
-        if ($attendance->check_out_at) {
+        $attendance = StaffAttendance::where('user_id', $user->id)->latest('check_in_at')->first();
+        if ($attendance?->check_out_at && $attendance->attendance_date->toDateString() === BusinessDay::today()) {
             return $this->fail('You have already checked out today.', 422);
+        }
+        $attendance = StaffAttendance::onDuty()->where('user_id', $user->id)->latest('check_in_at')->first();
+        if (! $attendance) {
+            return $this->fail('You have not checked in today.', 422);
         }
 
         $attendance->forceFill([
@@ -108,9 +110,7 @@ class StaffAttendanceController extends Controller
 
         $records = $this->scopeBranchQuery(StaffAttendance::query(), $user)
             ->with('user.roles')
-            ->whereDate('attendance_date', now()->toDateString())
-            ->whereNotNull('check_in_at')
-            ->whereNull('check_out_at')
+            ->onDuty()
             ->orderBy('check_in_at')
             ->get();
 
@@ -134,8 +134,9 @@ class StaffAttendanceController extends Controller
             return $user;
         }
 
-        $month = $request->query('month', now()->format('Y-m'));
-        $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+        $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
+        $month = $request->query('month') ?: substr(BusinessDay::today(), 0, 7);
+        $start = Carbon::parse($month.'-01');
         $end = $start->copy()->endOfMonth();
 
         $records = StaffAttendance::where('user_id', $user->id)
@@ -143,7 +144,9 @@ class StaffAttendanceController extends Controller
             ->orderByDesc('attendance_date')
             ->get();
 
-        $today = $records->first(fn ($r) => $r->attendance_date->toDateString() === now()->toDateString());
+        // Someone still on last night's shift sees that shift, so they can check out.
+        $today = $records->first(fn ($r) => $r->attendance_date->toDateString() === BusinessDay::today())
+            ?? StaffAttendance::onDuty()->where('user_id', $user->id)->latest('check_in_at')->first();
 
         return $this->ok([
             'month' => $month,
@@ -160,11 +163,12 @@ class StaffAttendanceController extends Controller
             return $user;
         }
 
-        $month = $request->query('month', now()->format('Y-m'));
-        $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+        $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
+        $month = $request->query('month') ?: substr(BusinessDay::today(), 0, 7);
+        $start = Carbon::parse($month.'-01');
         $end = $start->copy()->endOfMonth();
 
-        $staff = $this->scopeBranchQuery(User::role(self::STAFF_ROLES, 'web'), $user)
+        $staff = $this->scopeBranchQuery(User::withRole(self::STAFF_ROLES), $user)
             ->with('roles')
             ->orderBy('name')
             ->get();
@@ -212,10 +216,16 @@ class StaffAttendanceController extends Controller
             return $this->fail('Attendance record not found', 404);
         }
 
+        $in = isset($data['check_in_at']) ? Carbon::parse($data['check_in_at']) : $attendance->check_in_at;
+        $out = isset($data['check_out_at']) ? Carbon::parse($data['check_out_at']) : $attendance->check_out_at;
+        if ($in && $out && ($out->lte($in) || $in->diffInHours($out) > 24)) {
+            return $this->fail('Check-out has to be after check-in, within 24 hours.', 422);
+        }
+
         $attendance->forceFill([
             'status' => $data['status'],
-            'check_in_at' => $data['check_in_at'] ?? $attendance->check_in_at,
-            'check_out_at' => $data['check_out_at'] ?? $attendance->check_out_at,
+            'check_in_at' => $in,
+            'check_out_at' => $out,
             'source' => 'admin_manual',
             'note' => $data['note'],
         ])->save();
@@ -232,7 +242,7 @@ class StaffAttendanceController extends Controller
 
         $totalMinutes = $records->sum(function ($r) {
             if ($r->check_in_at && $r->check_out_at) {
-                return $r->check_in_at->diffInMinutes($r->check_out_at);
+                return max(0, $r->check_in_at->diffInMinutes($r->check_out_at));
             }
 
             return 0;

@@ -6,7 +6,7 @@
 
 @section('content')
 <div class="page-head">
-  <div><h2>Customer Reviews</h2><p>Toggle visibility or remove reviews submitted at checkout.</p></div>
+  <div><h2>Customer Reviews</h2><p>Toggle visibility or remove reviews sent from the app after delivery.</p></div>
 </div>
 
 <div class="card pad">
@@ -25,7 +25,7 @@
                 <span class="tr"></span>
               </label>
             </td>
-            <td><a href="{{ route('reviews.delete', $rev->id) }}" class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="return confirm('Delete review?')">Delete</a></td>
+            <td><button type="button" class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="adminDelete('{{ route('reviews.delete', $rev->id) }}', 'Delete this review?')">Delete</button></td>
           </tr>
         @empty
           <tr><td colspan="5" class="muted" style="text-align:center;padding:28px">No reviews yet.</td></tr>
@@ -33,6 +33,7 @@
       </tbody>
     </table>
   </div>
+  <div style="margin-top:16px">{{ $reviews->links() }}</div>
 </div>
 @endsection
 

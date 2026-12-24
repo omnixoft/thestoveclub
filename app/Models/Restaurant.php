@@ -43,6 +43,19 @@ class Restaurant extends Model
         return $this->hasOne(RestaurantIntegration::class);
     }
 
+    /** Why the whole store is closed, or null when it is open. Branch hours are checked separately. */
+    public function closedMessage(): ?string
+    {
+        if ($this->is_closed) {
+            return $this->close_reason ?: 'Restaurant is temporarily closed. Please try again later.';
+        }
+        if ($this->off_until && now('Asia/Karachi')->toDateString() <= substr((string) $this->off_until, 0, 10)) {
+            return 'Restaurant is temporarily closed until '.date('d M Y', strtotime($this->off_until)).'.';
+        }
+
+        return null;
+    }
+
     public $incrementing = false;
 
     // Batayein ke ID string type hai

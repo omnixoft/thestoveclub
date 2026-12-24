@@ -68,23 +68,25 @@ class RestaurantController extends Controller
 
     private function buildHomepageData(Restaurant $restaurant): array
     {
-        $Product = Product::with(['category:id,name,status', 'subcategory:id,name', 'addons:id,product_id,name,price'])
-            ->select('id', 'restaurant_id', 'category_id', 'subcategory_id', 'name', 'price', 'description', 'image', 'variants', 'options', 'is_available')
+        $Product = Product::with(['category:id,name,status', 'subcategory:id,name,sort_order', 'addons:id,product_id,name,price'])
+            ->select('id', 'restaurant_id', 'category_id', 'subcategory_id', 'name', 'price', 'description', 'image', 'variants', 'options', 'is_available', 'sort_order')
             ->where('restaurant_id', $restaurant->id)
             ->availableForSale()
-            ->orderBy('name')
+            ->inMenuOrder()
             ->get();
 
         $Category = Category::select('id', 'restaurant_id', 'name', 'image', 'sort_order', 'status')
             ->where('restaurant_id', $restaurant->id)
             ->available()
             ->orderBy('sort_order', 'asc')
+            ->whereIn('id', $Product->pluck('category_id'))
             ->get();
 
         $Banner = RestaurantBanner::where('restaurant_id', $restaurant->id)->get();
         $cities = City::where('restaurant_id', $restaurant->id)->get(['id', 'name', 'restaurant_id']);
         $allAreas = Area::with(['city:id,name', 'restaurantArea'])
             ->where('restaurant_id', $restaurant->id)
+            ->has('restaurantArea')
             ->orderBy('name')
             ->get();
         $branches = Branch::where('restaurant_id', $restaurant->id)->get(['id', 'name', 'location', 'area_id', 'restaurant_id', 'opening_time', 'closing_time', 'extra_delivery_fee', 'is_closed', 'close_reason']);
@@ -159,8 +161,9 @@ class RestaurantController extends Controller
                 ['restaurant_id' => $restaurant->id],
                 [
                     'stripe_key' => $request->stripe_key,
-                    'stripe_secret' => $request->stripe_secret,
                     'fb_pixel_id' => trim($request->fb_pixel_id ?? ''),
+                    // Never shown again after saving; an empty box keeps the saved key.
+                    ...($request->filled('stripe_secret') ? ['stripe_secret' => trim($request->stripe_secret)] : []),
                 ]
             );
 
@@ -179,25 +182,14 @@ class RestaurantController extends Controller
         }
     }
 
-    // OrderController.php
+    /** Orders still waiting to be accepted, newest first. The screens ring when the newest id changes. */
     public function checkNewOrders()
     {
-
-        $restaurant_id = auth()->user()->restaurant_id;
-
-        // Sirf wo orders jo pichle 1 minute (ya 30 seconds) mein aaye hon
-
-        $newOrders = Order::where('restaurant_id', $restaurant_id)
-            ->where('created_at', '>=', now()->subSeconds(30))
-            ->get();
+        $waiting = Order::visibleTo(auth()->user())->where('order_status', 'pending')->latest('id');
 
         return response()->json([
-
-            'count' => $newOrders->count(),
-
-            'orders' => $newOrders,
-
+            'count' => (clone $waiting)->count(),
+            'orders' => $waiting->limit(10)->get(['id', 'unique_order_id', 'order_type', 'total_amount']),
         ]);
-
     }
 }

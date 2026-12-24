@@ -28,72 +28,23 @@ class _OrdersScreenState extends State<OrdersScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  /// Orders of the signed-in account plus the ones placed as a guest on this phone.
   Future<void> _load() async {
     final profile = context.read<ProfileProvider>();
-    final auth = context.read<AuthProvider>();
-    if (auth.isLoggedIn) {
-      try {
-        final list = await _api.getMyOrders();
-        if (mounted) {
-          setState(() {
-            _orders = list;
-            _loading = false;
-            _error = list.isEmpty ? 'No orders yet.' : null;
-          });
-        }
-        return;
-      } catch (_) {
-        // Fall through to guest phone lookup.
-      }
-    }
-    if (profile.phone.trim().isEmpty) {
-      setState(() {
-        _loading = false;
-        _error = 'Save your phone number in Profile to view your orders.';
-        _orders = [];
-      });
-      return;
-    }
-
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-
+    final signedIn = context.read<AuthProvider>().isLoggedIn;
+    setState(() => _error = null);
     try {
-      final list = await _api.getOrdersByPhone(profile.phone);
-      if (mounted) {
-        setState(() {
-          _orders = list;
-          _loading = false;
-        });
-      }
-    } catch (_) {
-      // Fallback: track locally saved order IDs (works even if GET /orders not deployed).
-      try {
-        final ids = await profile.getSavedOrderIds();
-        final summaries = <OrderSummary>[];
-        for (final id in ids) {
-          final s = await _api.getOrderSummary(id, phone: profile.phone);
-          if (s != null) summaries.add(s);
-        }
-        if (mounted) {
-          setState(() {
-            _orders = summaries;
-            _loading = false;
-            _error = summaries.isEmpty
-                ? 'No orders found yet, or previous orders have not synced.'
-                : null;
-          });
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() {
-            _error = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
-            _loading = false;
-          });
-        }
-      }
+      final orders = signedIn ? await _api.getMyOrders() : <OrderSummary>[];
+      final known = {for (final o in orders) o.orderId};
+      final saved = (await profile.getSavedOrderIds()).where((id) => !known.contains(id)).take(15);
+      final guest = await Future.wait(saved.map((id) => _api.getOrderSummary(id)));
+      if (!mounted) return;
+      setState(() => _orders = [...orders, ...guest.nonNulls]);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Could not load your orders. Check your internet and try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -104,12 +55,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
     'ready' => 'Ready',
     'dispatched' => 'On the Way',
     'delivered' => 'Delivered',
+    'served' => 'Served',
     'cancelled' => 'Cancelled',
     _ => status,
   };
 
   Color _statusColor(String status) => switch (status) {
-    'delivered' => Colors.green,
+    'delivered' || 'served' => Colors.green,
     'cancelled' => Colors.red,
     'dispatched' => Colors.blue,
     _ => AppTheme.primary,
@@ -212,7 +164,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              '${AppConfig.currency} ${o.total.toStringAsFixed(0)}  •  ${o.orderType}',
+                              '${AppConfig.currency} ${o.total.toStringAsFixed(0)}  •  ${o.orderType.replaceAll('_', ' ')}',
                               style: const TextStyle(
                                 color: AppTheme.textSecondary,
                                 fontWeight: FontWeight.w600,

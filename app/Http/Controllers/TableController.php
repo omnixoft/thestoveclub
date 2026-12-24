@@ -3,64 +3,58 @@
 namespace App\Http\Controllers;
 
 use App\Models\Branch;
+use App\Models\Order;
 use App\Models\Table;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class TableController extends Controller
 {
     public function index()
     {
-        $tables = Table::where('branch_id', Auth::user()->branch_id)->get();
+        $branches = $this->branchChoices();
+        $user = Auth::user();
+        $tables = Table::whereIn('branch_id', $user->branch_id ? [$user->branch_id] : $branches->pluck('id'))
+            ->orderBy('branch_id')->orderBy('table_name')->get();
 
-        return view('restourent.branch.tables.index', compact('tables'));
+        return view('restourent.branch.tables.index', compact('tables', 'branches'));
     }
 
     public function store(Request $request)
     {
+        $table = $request->filled('edit_id') ? $this->ownTable($request->edit_id) : null;
+        $branchId = $table?->branch_id ?? $this->workingBranch($request)->id;
+
         $validator = Validator::make($request->all(), [
-            'table_name' => 'required|string|max:255',
-            'seats' => 'nullable|integer|min:1',
-        ]);
+            'table_name' => ['required', 'string', 'max:50', Rule::unique('tables')->where('branch_id', $branchId)->ignore($table?->id)],
+            'seats' => 'nullable|integer|min:1|max:100',
+        ], ['table_name.unique' => 'This branch already has a table with that name.']);
 
         if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
+            return response()->json(['errors' => $validator->errors()]);
         }
 
-        // Use updateOrCreate for cleaner logic
-        // This also ensures a user can't edit a table from another branch by spoofing edit_id
-        $table = Table::updateOrCreate(
-            [
-                'id' => $request->edit_id,
-                'branch_id' => Auth::user()->branch_id, // Security: scope by branch
-            ],
-            [
-                'restaurant_id' => Auth::user()->restaurant_id,
-                'table_name' => $request->table_name,
-                'seats' => $request->seats,
-                // 'status' is handled by migration default or Waiter controller
-            ]
-        );
+        $table ??= new Table(['branch_id' => $branchId, 'restaurant_id' => Branch::findOrFail($branchId)->restaurant_id]);
+        $table->fill($validator->validated())->save();
 
-        $msg = $request->edit_id ? 'Table Updated Successfully' : 'Table Created Successfully';
-
-        return response()->json(['success' => $msg, 'reload' => true]);
+        return response()->json(['success' => $request->filled('edit_id') ? 'Table Updated Successfully' : 'Table Created Successfully', 'reload' => true]);
     }
 
     public function delete($id)
     {
-        // Scoping by branch_id prevents cross-branch deletion
-        $table = Table::where('id', $id)
-            ->where('branch_id', Auth::user()->branch_id)
-            ->first();
-
-        if (! $table) {
-            return response()->json(['error' => 'Table not found or unauthorized'], 404);
-        }
-
+        $table = $this->ownTable($id);
+        abort_if(Order::where('table_id', $table->id)->unfinished()->exists(), 422, 'This table has an open order.');
         $table->delete();
 
         return response()->json(['success' => 'Table Deleted', 'reload' => true]);
+    }
+
+    private function ownTable($id): Table
+    {
+        $user = Auth::user();
+
+        return Table::whereIn('branch_id', $user->branch_id ? [$user->branch_id] : $this->branchChoices()->pluck('id'))->findOrFail($id);
     }
 }

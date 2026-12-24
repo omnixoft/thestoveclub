@@ -19,14 +19,14 @@
 {{-- KPIs --}}
 <div class="grid g4" style="margin-bottom:20px">
   <div class="card kpi">
-    <div class="k-top"><span class="k-lbl">Total Revenue</span><span class="badge b-delivered">Delivered</span></div>
-    <div class="k-val">Rs. {{ number_format((float)$total_revenue) }}</div>
-    <div class="k-sub">Avg Order: Rs. {{ number_format((float)$avg_order_value) }}</div>
+    <div class="k-top"><span class="k-lbl">Today's sales</span></div>
+    <div class="k-val">Rs. {{ number_format((float) $today_sale) }}</div>
+    <div class="k-sub">Not collected yet: Rs. {{ number_format((float) $unpaid) }}</div>
   </div>
   <div class="card kpi">
-    <div class="k-top"><span class="k-lbl">Cancelled Loss</span><span class="badge b-cancelled">Cancelled</span></div>
-    <div class="k-val">Rs. {{ number_format((float)$total_loss) }}</div>
-    <div class="k-sub">Delivery {{ $delivery_percent }}% · Takeaway {{ $takeaway_percent }}%</div>
+    <div class="k-top"><span class="k-lbl">All sales so far</span></div>
+    <div class="k-val">Rs. {{ number_format((float) $total_revenue) }}</div>
+    <div class="k-sub">Average order Rs. {{ number_format((float) $avg_order_value) }}, cancelled Rs. {{ number_format((float) $cancelled_amount) }}</div>
   </div>
   <div class="card kpi">
     <div class="k-top"><span class="k-lbl">Menu Catalog</span><span class="badge b-plain">{{ $total_categories }} Categories</span></div>
@@ -44,7 +44,7 @@
 <div class="grid g2" style="margin-bottom:20px">
   <div class="card pad">
     <h3 style="margin:0 0 6px">Last 7 Days Revenue</h3>
-    <p class="muted" style="margin:0 0 16px">Delivered orders by day</p>
+    <p class="muted" style="margin:0 0 16px">Delivered and served orders, each day from 6 AM to 6 AM</p>
     @php $maxSale = max(1, collect($salesData)->max() ?? 1); @endphp
     <div style="display:flex;align-items:flex-end;gap:12px;height:170px;padding-top:16px">
       @foreach($salesData as $idx => $val)
@@ -60,12 +60,12 @@
 
   <div class="card pad">
     <h3 style="margin:0 0 6px">Branch &amp; Area Performance</h3>
-    <p class="muted" style="margin:0 0 14px">Top performing branches and areas</p>
+    <p class="muted" style="margin:0 0 14px">Orders by type: {{ $type_counts->map(fn ($n, $type) => ucfirst(str_replace('_', ' ', $type)).' '.$n)->implode(', ') ?: 'none yet' }}</p>
     <div class="kv">
       @forelse($branchSales as $bs)
         <div><span>{{ $bs->branch->name ?? 'Branch #'.$bs->branch_id }}</span><b>Rs. {{ number_format((float)$bs->total_revenue) }}</b></div>
       @empty
-        <div><span>No delivered branch sales yet</span><b>Rs. 0</b></div>
+        <div><span>No sales yet</span><b>Rs. 0</b></div>
       @endforelse
       @foreach($areaSales->take(4) as $as)
         @if($as->area)

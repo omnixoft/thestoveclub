@@ -77,6 +77,7 @@ class RestaurantAreaController extends Controller
 
         if ($resArea) {
             $resArea->delete();
+            WebsiteCache::clearHomepage($authRestaurantId);
 
             return response()->json(['success' => 'Area Removed Successfully', 'reload' => true]);
         }

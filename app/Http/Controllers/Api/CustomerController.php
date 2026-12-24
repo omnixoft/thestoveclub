@@ -61,18 +61,13 @@ class CustomerController extends Controller
         return response()->json(['success' => true, 'message' => 'Address deleted']);
     }
 
-    /** Orders belonging to the signed-in customer (by account or phone). */
+    /** Orders placed while signed in to this account. A phone number is not proof of who somebody is. */
     public function myOrders(Request $request): JsonResponse
     {
         $user = $request->user();
 
         $orders = Order::query()
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id);
-                if ($user->phone) {
-                    $q->orWhere('delivery_phone', $user->phone);
-                }
-            })
+            ->where('user_id', $user->id)
             ->latest()
             ->limit(40)
             ->get([

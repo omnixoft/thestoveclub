@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../core/config.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/staff_models.dart';
 import '../../services/staff_api_service.dart';
 import '../../widgets/staff_common_widgets.dart';
+import '../shared/new_order_screen.dart';
 
+/// Tables and the dine-in orders that are still open.
 class WaiterPanel extends StatefulWidget {
   const WaiterPanel({super.key});
 
@@ -16,6 +18,7 @@ class _WaiterPanelState extends State<WaiterPanel> {
   List<StaffTable> _tables = [];
   List<StaffOrder> _orders = [];
   bool _loading = true;
+  bool _acting = false;
 
   @override
   void initState() {
@@ -24,210 +27,171 @@ class _WaiterPanelState extends State<WaiterPanel> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
     try {
-      final results = await Future.wait([
-        StaffApiService.instance.getTables(),
-        StaffApiService.instance.getOrders(),
-      ]);
-      if (mounted) {
-        setState(() {
-          _tables = results[0] as List<StaffTable>;
-          _orders = results[1] as List<StaffOrder>;
-        });
-      }
-    } catch (_) {} finally {
+      final tables = await StaffApiService.instance.getTables();
+      final orders = await StaffApiService.instance.getOrders(
+        type: 'dine_in',
+        status: 'pending,accepted,preparing,ready',
+      );
+      if (!mounted) return;
+      setState(() {
+        _tables = tables;
+        _orders = orders;
+      });
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _updateTable(StaffTable table, String status) async {
+  Future<void> _run(Future<void> Function() action) async {
+    if (_acting) return;
+    setState(() => _acting = true);
     try {
-      await StaffApiService.instance.updateTableStatus(table.id, status);
+      await action();
       await _load();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(StaffApiService.instance.extractError(e))));
-      }
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _acting = false);
     }
   }
 
-  Future<void> _openCreateOrder(StaffTable table) async {
-    try {
-      final menu = await StaffApiService.instance.getMenu();
-      final products = List<Map<String, dynamic>>.from(menu['products'] as List);
-      final selectedQty = <int, int>{};
-      if (!mounted) return;
-
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        builder: (ctx) => DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.8,
-          builder: (_, scrollCtrl) => StatefulBuilder(
-            builder: (ctx, setSheetState) {
-              return Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('New Dine-In Order (${table.tableName})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                        ElevatedButton(
-                          onPressed: selectedQty.isEmpty
-                              ? null
-                              : () async {
-                                  final items = selectedQty.entries.map((entry) {
-                                    final prod = products.firstWhere((p) => (p['id'] as num).toInt() == entry.key);
-                                    return {
-                                      'product_id': entry.key,
-                                      'name': prod['name'],
-                                      'price': prod['price'],
-                                      'qty': entry.value,
-                                      'variant': null,
-                                      'option': null,
-                                      'addons': '[]',
-                                    };
-                                  }).toList();
-                                  await StaffApiService.instance.createOrder(
-                                    orderType: 'dine_in',
-                                    tableId: table.id,
-                                    items: items,
-                                  );
-                                  if (ctx.mounted) Navigator.pop(ctx);
-                                  await _load();
-                                },
-                          child: const Text('Place Order'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      controller: scrollCtrl,
-                      itemCount: products.length,
-                      itemBuilder: (_, i) {
-                        final p = products[i];
-                        final id = (p['id'] as num).toInt();
-                        final qty = selectedQty[id] ?? 0;
-                        return ListTile(
-                          title: Text(p['name'].toString()),
-                          subtitle: Text('${StaffConfig.currency} ${p['price']}'),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.remove_circle_outline),
-                                onPressed: qty > 0
-                                    ? () => setSheetState(() {
-                                          if (qty == 1) {
-                                            selectedQty.remove(id);
-                                          } else {
-                                            selectedQty[id] = qty - 1;
-                                          }
-                                        })
-                                    : null,
-                              ),
-                              Text('$qty', style: const TextStyle(fontWeight: FontWeight.w800)),
-                              IconButton(
-                                icon: const Icon(Icons.add_circle_outline),
-                                onPressed: () => setSheetState(() => selectedQty[id] = qty + 1),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              );
-            },
+  Future<void> _openTable(StaffTable table) async {
+    final free = table.status == 'available';
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(table.tableName, style: sans(20, weight: FontWeight.w700)),
+              Text('${table.seats} seats, ${sentence(table.status).toLowerCase()}',
+                  style: sans(14, color: StaffTheme.textSecondary)),
+              const SizedBox(height: 16),
+              ElevatedButton(onPressed: () => Navigator.pop(ctx, 'order'), child: const Text('New order')),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(ctx, free ? 'occupied' : 'available'),
+                child: Text(free ? 'Mark as occupied' : 'Mark as free'),
+              ),
+            ],
           ),
         ),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(StaffApiService.instance.extractError(e))));
-      }
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice != 'order') {
+      await _run(() => StaffApiService.instance.updateTableStatus(table.id, choice));
+      return;
     }
+    final placed = await Navigator.push(
+      context,
+      MaterialPageRoute<bool>(builder: (_) => NewOrderScreen(table: table)),
+    );
+    if (placed == true && mounted) await _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text('Tables (${_tables.length})', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 10),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    mainAxisExtent: 120,
-                  ),
-                  itemCount: _tables.length,
-                  itemBuilder: (_, i) {
-                    final t = _tables[i];
-                    final isFree = t.status == 'available';
-                    return Card(
-                      child: InkWell(
-                        borderRadius: StaffTheme.radius,
-                        onTap: () => _openCreateOrder(t),
-                        onLongPress: () => _updateTable(t, isFree ? 'occupied' : 'available'),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(t.tableName, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                                  StatusBadge(
-                                    label: t.status,
-                                    color: isFree ? StaffTheme.deepGreen : StaffTheme.warning,
-                                  ),
-                                ],
-                              ),
-                              Text('${t.seats} seats • Tap to order', style: const TextStyle(fontSize: 12, color: StaffTheme.textSecondary)),
-                            ],
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tables')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _tables.isEmpty && _orders.isEmpty
+                ? const EmptyState(
+                    icon: Icons.table_restaurant_outlined,
+                    title: 'No tables yet',
+                    body: 'Tables added on the website will show up here.',
+                  )
+                : ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                    children: [
+                      GridView.builder(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 220,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          // Grows with the phone's text size.
+                          mainAxisExtent: 38 + MediaQuery.textScalerOf(context).scale(74),
+                        ),
+                        itemCount: _tables.length,
+                        itemBuilder: (_, i) => _tableCard(_tables[i]),
+                      ),
+                      const SizedBox(height: 22),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, bottom: 10),
+                        child: Text('Open table orders', style: Theme.of(context).textTheme.titleLarge),
+                      ),
+                      if (_orders.isEmpty)
+                        Panel(
+                          child: Text(
+                            'No open orders. Tap a table to start one.',
+                            style: sans(15, color: StaffTheme.textSecondary),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 18),
-                Text('Active Dine-In Orders (${_orders.length})', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 10),
-                ..._orders.map(
-                  (o) => StaffOrderCard(
-                    order: o,
-                    actions: [
-                      if (o.status == 'ready')
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: StaffTheme.deepGreen, foregroundColor: Colors.white),
-                          onPressed: () async {
-                            await StaffApiService.instance.updateOrderStatus(o.id, 'served');
-                            await _load();
-                          },
-                          child: const Text('Mark Served'),
+                      for (final o in _orders)
+                        StaffOrderCard(
+                          order: o,
+                          actions: [
+                            if (o.status == 'ready')
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: StaffTheme.pine,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: _acting
+                                    ? null
+                                    : () => _run(() => StaffApiService.instance.updateOrderStatus(o.id, 'served')),
+                                child: const Text('Mark served'),
+                              ),
+                          ],
                         ),
                     ],
                   ),
-                ),
-              ],
-            ),
+      ),
+    );
+  }
+
+  Widget _tableCard(StaffTable t) {
+    final free = t.status == 'available';
+    return Material(
+      color: free ? StaffTheme.surface : StaffTheme.pine,
+      borderRadius: StaffTheme.radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openTable(t),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.tableName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: sans(19, weight: FontWeight.w700, color: free ? StaffTheme.ink : Colors.white),
+              ),
+              Text('${t.seats} seats', style: sans(13, color: free ? StaffTheme.textSecondary : StaffTheme.mint)),
+              const Spacer(),
+              Text(
+                free ? 'Free' : sentence(t.status),
+                style: sans(14, weight: FontWeight.w700, color: free ? StaffTheme.switchOn : StaffTheme.gold),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

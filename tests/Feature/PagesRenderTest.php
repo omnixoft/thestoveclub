@@ -27,10 +27,10 @@ class PagesRenderTest extends TestCase
     private const MANAGER_PAGES = [
         '/Categories', '/Product', '/Product/create', '/restaurant/product/{product}/edit', '/Subcategory',
         '/abandoned_carts', '/api/restaurant/check-new-orders', '/areas', '/branches',
-        '/branches/{branch}', '/cities', '/delivery-areas', '/get-products', '/integrations', '/orders',
+        '/branches/{branch}', '/cities', '/delivery-areas', '/get-products', '/orders',
         '/orders/Area', '/orders/advanced', '/orders/pos', '/orders/{order}/details',
         '/orders/{order}/print-data', '/printer-settings', '/profile', '/restaurant/show/analytics/{restaurant}',
-        '/revenue', '/revenue/pdf', '/reviews', '/staff', '/tables', '/theme-settings',
+        '/revenue', '/revenue/pdf', '/reviews', '/staff', '/tables',
         '/top-selling-products',
     ];
 
@@ -43,9 +43,9 @@ class PagesRenderTest extends TestCase
     {
         return [
             'guest' => [null, self::PUBLIC_PAGES],
-            'restaurant owner' => ['Restaurant', ['/dashboard/restaurant', ...self::MANAGER_PAGES]],
+            'restaurant owner' => ['Restaurant', ['/dashboard/restaurant', '/integrations', '/theme-settings', ...self::MANAGER_PAGES]],
             'branch manager' => ['branch', ['/dashboard/branch', ...self::MANAGER_PAGES]],
-            'super admin' => ['super-admin', self::ADMIN_PAGES],
+            'super admin' => ['super-admin', ['/orders', '/orders/pos', '/revenue', '/orders/advanced', '/orders/Area', '/staff', '/tables', '/reviews', ...self::ADMIN_PAGES]],
         ];
     }
 

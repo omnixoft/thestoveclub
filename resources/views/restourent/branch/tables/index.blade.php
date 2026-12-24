@@ -1,129 +1,88 @@
-@extends('layouts.app')
+@extends('layouts.admin_new')
+
+@section('title', 'Tables')
+@section('page-title', 'Tables')
+@section('page-subtitle', $tables->count() . ' tables')
 
 @section('content')
-    <div class="content-body">
-        <div class="container-fluid">
-            <div class="row">
+<div class="page-head">
+  <div><h2>Dine-in tables</h2><p>Waiters choose from these tables in the staff app.</p></div>
+  <div class="sp"><button type="button" class="btn btn-gold" onclick="openTableModal()">+ Add table</button></div>
+</div>
 
-                {{-- Table Modal --}}
-                <div class="modal fade" id="tableModal">
-                    <div class="modal-dialog modal-dialog-centered">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title">Create Table</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                            </div>
+<div class="card pad">
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead><tr><th>Table</th>@if($branches->isNotEmpty())<th>Branch</th>@endif<th>Seats</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        @forelse($tables as $table)
+          @php $details = $table->only(['id', 'table_name', 'seats', 'branch_id']); @endphp
+          <tr>
+            <td><strong>{{ $table->table_name }}</strong></td>
+            @if($branches->isNotEmpty())<td>{{ $branches->firstWhere('id', $table->branch_id)?->name }}</td>@endif
+            <td>{{ $table->seats ?? '-' }}</td>
+            <td><span class="badge {{ $table->status === 'available' ? 'b-delivered' : 'b-pending' }}">{{ ucfirst($table->status) }}</span></td>
+            <td>
+              <div class="row-actions">
+                <button type="button" class="btn btn-line btn-sm" onclick='openTableModal(@json($details))'>Edit</button>
+                <button type="button" class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="adminDelete('{{ route('table.delete', $table->id) }}', 'Delete this table?')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        @empty
+          <tr><td colspan="5" class="muted">No tables yet. Add the first one.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
+  </div>
+</div>
+@endsection
 
-                            <form class="myform" action="{{ route('table.store') }}" method="POST">
-                                @csrf
-                                <input type="hidden" name="edit_id" id="edit_id">
-
-                                <div class="modal-body">
-                                    <div class="mb-3">
-                                        <label>Table Name *</label>
-                                        <input type="text" name="table_name" id="table_name" class="form-control" required>
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label>No of Seats</label>
-                                        <input type="number" name="seats" id="seats" class="form-control">
-                                    </div>
-                                </div>
-
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-danger light" data-bs-dismiss="modal">Close</button>
-                                    <button type="submit" class="btn btn-primary">Save</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Table Listing --}}
-                <div class="col-12">
-                    <div class="card">
-                        <div class="card-header d-flex justify-content-between align-items-center">
-                            <h4 class="card-title">Branch Tables</h4>
-                            <button class="btn btn-primary" onclick="resetTableForm()">Create Table</button>
-                        </div>
-
-                        <div class="card-body">
-                            <div class="table-responsive">
-                                <table class="table table-striped display text-center" id="example" style="width:100%">
-                                    <thead>
-                                        <tr>
-                                            <th>ID</th>
-                                            <th>Table</th>
-                                            <th>Seats</th>
-                                            <th>Status</th>
-                                            <th>Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($tables as $table)
-                                            <tr>
-                                                <td>{{ $table->id }}</td>
-                                                <td>{{ $table->table_name }}</td>
-                                                <td>{{ $table->seats }}</td>
-                                                <td>
-                                                    <span class="badge bg-success">{{ ucfirst($table->status) }}</span>
-                                                </td>
-                                                <td>
-                                                    <a href="javascript:void(0)"
-                                                            class="btn btn-primary btn-xs edit-table"
-                                                            data-id="{{ $table->id }}"
-                                                            data-name="{{ $table->table_name }}"
-                                                            data-seats="{{ $table->seats }}">
-                                                        <i class="fa fa-pencil"></i>
-                                                    </a>
-
-                                                    <a href="javascript:void(0)"
-                                                            class="btn btn-danger btn-xs"
-                                                            data-url="{{ route('table.delete',$table->id) }}"
-                                                            data-method="GET"
-                                                            onclick="logoutAndDeleteFunction(this)">
-                                                        <i class="fa fa-trash"></i>
-                                                    </a>
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
+@push('modals')
+<div class="modal" data-modal="tableModal" hidden>
+  <div class="modal-h"><h3 id="tableModalTitle">Add table</h3><button type="button" class="x" data-close>&times;</button></div>
+  <form id="tableForm" action="{{ route('table.store') }}">
+    @csrf
+    <input type="hidden" name="edit_id" id="tableEditId">
+    <div class="modal-b">
+      @if($branches->isNotEmpty())
+        <div class="field">
+          <label for="tableBranch">Branch</label>
+          <select class="inp" id="tableBranch" name="branch_id" required>
+            @foreach($branches as $b)<option value="{{ $b->id }}">{{ $b->name }}</option>@endforeach
+          </select>
         </div>
+      @endif
+      <div class="field"><label for="tableName">Table name</label><input class="inp" id="tableName" name="table_name" maxlength="50" required placeholder="e.g. Table 5"></div>
+      <div class="field"><label for="tableSeats">Seats</label><input class="inp" id="tableSeats" name="seats" type="number" min="1" max="100"></div>
     </div>
-@endsection
+    <div class="modal-f"><button type="button" class="btn btn-line" data-close>Cancel</button><button type="submit" class="btn btn-gold">Save table</button></div>
+  </form>
+</div>
+@endpush
 
-@section('scripts')
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="{{ asset('public/assets/mycode.js') }}"></script>
-    <script>
-        $(document).on('submit', '.myform', function(e) {
-            e.preventDefault();
-            var formdata = new FormData(this);
-            var url = $(this).attr('action');
-            $(this).find(':submit').attr('disabled', true).text('Processing...');
-            myAjax(url, formdata, 'POST');
-        });
-
-        function resetTableForm(){
-            $('.myform')[0].reset();
-            $('#edit_id').val('');
-            $('.modal-title').text('Create Table');
-            $('#tableModal').modal('show');
-        }
-
-        $(document).on('click','.edit-table',function(){
-            $('#edit_id').val($(this).data('id'));
-            $('#table_name').val($(this).data('name'));
-            $('#seats').val($(this).data('seats'));
-            $('.modal-title').text('Edit Table');
-            $('#tableModal').modal('show');
-        });
-    </script>
-@endsection
+@push('scripts')
+<script>
+(function(){
+  window.openTableModal = function(t){
+    document.getElementById('tableForm').reset();
+    document.getElementById('tableEditId').value = t?.id ?? '';
+    document.getElementById('tableName').value = t?.table_name ?? '';
+    document.getElementById('tableSeats').value = t?.seats ?? '';
+    const branch = document.getElementById('tableBranch');
+    if (branch) { branch.disabled = !!t; if (t) branch.value = t.branch_id; }
+    document.getElementById('tableModalTitle').textContent = t ? 'Edit table' : 'Add table';
+    openAdminModal('tableModal');
+  };
+  document.getElementById('tableForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    const btn = this.querySelector('[type=submit]');
+    btn.disabled = true;
+    $.ajax({ url: this.action, method: 'POST', data: new FormData(this), processData: false, contentType: false })
+      .done(res => res.errors ? toast(Object.values(res.errors)[0][0], 'err') : location.reload())
+      .fail(showFailure)
+      .always(() => { btn.disabled = false; });
+  });
+})();
+</script>
+@endpush

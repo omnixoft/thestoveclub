@@ -103,6 +103,8 @@ class Product {
   final String? restaurantId;
   final int categoryId;
   final int? subcategoryId;
+  final String? subcategory;
+  final List<int> soldOutBranches;
   final String? vegNonveg;
   final bool isAvailable;
   final List<dynamic> variants;
@@ -118,6 +120,8 @@ class Product {
     this.restaurantId,
     required this.categoryId,
     this.subcategoryId,
+    this.subcategory,
+    this.soldOutBranches = const [],
     this.vegNonveg,
     required this.isAvailable,
     required this.variants,
@@ -136,6 +140,8 @@ class Product {
       restaurantId: map['restaurant_id']?.toString(),
       categoryId: asInt(map['category_id']),
       subcategoryId: asIntOrNull(map['subcategory_id']),
+      subcategory: map['subcategory']?.toString(),
+      soldOutBranches: asList(map['sold_out_branches']).map((e) => asInt(e)).toList(),
       vegNonveg: map['veg_nonveg']?.toString(),
       isAvailable: asBool(map['is_available']),
       variants: normalizeVariants(map['variants']),
@@ -144,6 +150,14 @@ class Product {
         map['addons'],
       ).whereType<Map>().map((e) => ProductAddon.fromJson(asMap(e))).toList(),
     );
+  }
+
+  /// "Rs. 800", or "From Rs. 600" when the dish comes in sizes.
+  String get priceLabel {
+    final sizes = variants.whereType<Map>().map((v) => asDouble(v['price'])).toList()..sort();
+    return sizes.isEmpty
+        ? 'Rs. ${price.toStringAsFixed(0)}'
+        : 'From Rs. ${sizes.first.toStringAsFixed(0)}';
   }
 
   Map<String, dynamic> toJson() => {
@@ -217,6 +231,9 @@ class Restaurant {
   final String? offUntil;
   final String? closedFrom;
 
+  /// Why orders are refused right now, as the server says it. Null when open.
+  final String? serverClosedMessage;
+
   Restaurant({
     required this.id,
     required this.name,
@@ -229,6 +246,7 @@ class Restaurant {
     this.closingTime,
     this.offUntil,
     this.closedFrom,
+    this.serverClosedMessage,
   });
 
   factory Restaurant.fromJson(Map<String, dynamic> json) {
@@ -245,12 +263,13 @@ class Restaurant {
       closingTime: map['closing_time']?.toString(),
       offUntil: map['off_until']?.toString(),
       closedFrom: map['closed_from']?.toString(),
+      serverClosedMessage: map['closed_message']?.toString(),
     );
   }
 
   /// Pakistan time — same overnight logic as website cart.
   bool get isAcceptingOrders {
-    if (isClosed) return false;
+    if (isClosed || serverClosedMessage != null) return false;
     if (offUntil != null && offUntil!.isNotEmpty) {
       try {
         final until = DateTime.parse(offUntil!).toLocal();
@@ -296,6 +315,7 @@ class Restaurant {
   }
 
   String get closedMessage {
+    if (serverClosedMessage != null) return serverClosedMessage!;
     if (isClosed) return 'Restaurant is temporarily closed.';
     return 'Orders only available between $hoursLabel.';
   }

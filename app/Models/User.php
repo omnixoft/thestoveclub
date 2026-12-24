@@ -28,6 +28,12 @@ class User extends Authenticatable
         'branch_id',
     ];
 
+    /** Like Spatie's role(), but finds nobody instead of failing when a role does not exist yet. */
+    public function scopeWithRole($query, string|array $roles)
+    {
+        return $query->whereHas('roles', fn ($q) => $q->whereIn('name', (array) $roles));
+    }
+
     public function restaurant()
     {
         return $this->belongsTo(Restaurant::class);

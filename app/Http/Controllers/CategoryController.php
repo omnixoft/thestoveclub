@@ -19,6 +19,7 @@ class CategoryController extends Controller
         $authRestaurantId = Auth::user()->restaurant_id;
 
         $Category = Category::where('restaurant_id', $authRestaurantId)
+            ->withCount('products')
             ->orderBy('sort_order', 'asc')
             ->get();
 
@@ -39,7 +40,7 @@ class CategoryController extends Controller
                     return $query->where('restaurant_id', $authRestaurantId);
                 })->ignore($request->edit_id), // Update ke waqt khud ki ID ko ignore karega
             ],
-            'sort_order' => 'required|integer',
+            'sort_order' => 'nullable|integer|min:0|max:9999',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:8192',
         ]);
         if ($validator->fails()) {
@@ -89,7 +90,10 @@ class CategoryController extends Controller
         $category = Category::where('id', $id)->where('restaurant_id', $authRestaurantId)->first();
 
         if ($category) {
-            $category->delete();
+            $dishes = $category->products()->count();
+            abort_if($dishes > 0, 422, "\"{$category->name}\" still has $dishes dishes. Move or delete them first, or switch the section off to hide it.");
+            // Dishes deleted earlier stay in old reports under this section, so keep the row and hide it.
+            $category->products()->withTrashed()->exists() ? $category->update(['status' => 0]) : $category->delete();
             WebsiteCache::clearHomepage($authRestaurantId);
 
             return response()->json(['success' => 'Category Deleted Successfully', 'reload' => true]);

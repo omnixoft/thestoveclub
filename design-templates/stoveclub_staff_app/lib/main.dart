@@ -28,6 +28,13 @@ class StoveClubStaffApp extends StatelessWidget {
     return MaterialApp(
       title: 'The Stove Club Staff',
       debugShowCheckedModeBanner: false,
+      // Tablets: keep the phone layout at a comfortable width in the middle.
+      builder: (context, child) => ColoredBox(
+        color: StaffTheme.cream,
+        child: Center(
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 680), child: child),
+        ),
+      ),
       theme: StaffTheme.lightTheme,
       home: Consumer<StaffAuthProvider>(
         builder: (context, auth, _) {

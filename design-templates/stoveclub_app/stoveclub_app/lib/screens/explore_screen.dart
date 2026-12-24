@@ -141,7 +141,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               : Container(width: 54, height: 54, color: AppTheme.primarySoft),
                         ),
                         title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text('${AppConfig.currency} ${p.price.toStringAsFixed(0)}'),
+                        subtitle: Text(p.priceLabel),
                         trailing: const Icon(Icons.add_circle, color: AppTheme.primary),
                         onTap: () => showProductDetail(context, p, restaurant: _home?.restaurant),
                       );

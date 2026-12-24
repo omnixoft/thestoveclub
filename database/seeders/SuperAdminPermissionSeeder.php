@@ -82,7 +82,7 @@ class SuperAdminPermissionSeeder extends Seeder
             ['guard_name' => 'web', 'condition_dashboards' => 3]
         );
         $cashier = Role::firstOrCreate(
-            ['name' => 'branch-casher'],
+            ['name' => 'branch-cashier'],
             ['guard_name' => 'web', 'condition_dashboards' => 6]
         );
 

@@ -24,7 +24,7 @@
         <p>{{ $restaurant->name ?? 'The Stove Club' }} is a neighbourhood restaurant in Gulshan-e-Iqbal built around the stove itself — karahis tossed to order, handis simmered low, and skewers grilled over open coals. Whether it is a family mandi platter or a single mayo roll on the way home, everything leaves the kitchen fresh.</p>
         <p>Find us on Block 6, near Ibn-e-Sina Hospital — we open when the evening starts and close at 2 in the morning.</p>
         <div class="about-facts">
-          <div><b>7 PM – 2 AM</b><span>Open Every Day</span></div>
+          <div><b>{{ $branches->first()?->formattedHours() }}</b><span>Open Every Day</span></div>
           <div><b>15</b><span>Menu Categories</span></div>
           <div><b>Block 6</b><span>Gulshan-e-Iqbal</span></div>
         </div>
@@ -53,8 +53,8 @@
       </div>
       <div class="pillar">
         <div class="p-num">03 · LATE NIGHT</div>
-        <h3>Open Until 2 AM</h3>
-        <p>Karachi eats late. Our kitchen runs full throttle every evening from 7 PM until 2 AM sharp, seven nights a week.</p>
+        <h3>Open Late</h3>
+        <p>Karachi eats late. Our kitchen runs full throttle {{ $branches->first()?->formattedHours() }}, seven nights a week.</p>
       </div>
     </div>
   </div>

@@ -6,6 +6,8 @@
   const fallbackImg = "{{ asset('website-assets/assets/home/images/karahi.webp') }}";
   const csrfToken = "{{ csrf_token() }}";
 
+  const esc = t => $('<div>').text(t ?? '').html().replace(/"/g, '&quot;');
+
   let selectedProduct = null;
   let currentQty = 1;
   let currentMode = localStorage.getItem('orderType') || 'delivery';
@@ -122,7 +124,7 @@
     const reason = $opt.data('reason') || 'This branch is currently closed.';
 
     if (!isOpen && branchId) {
-      $('#deliveryBranchFeePreview').html('<span style="color:#b91c1c">' + reason + '</span>');
+      $('#deliveryBranchFeePreview').html('<span style="color:#b91c1c">' + esc(reason) + '</span>');
       $('#confirmLocationBtn').prop('disabled', true);
       return;
     }
@@ -135,6 +137,11 @@
 
     const feeUrl = "{{ route('get.delivery.fee', ':id') }}".replace(':id', areaId) + (branchId ? ('?branch_id=' + branchId) : '');
     $.get(feeUrl, function(res){
+      if (res.status !== 'success') {
+        $('#deliveryBranchFeePreview').text(res.message);
+        $('#confirmLocationBtn').prop('disabled', true);
+        return;
+      }
       if (res.status === 'success') {
         let txt = 'Delivery Fee: <strong>Rs. ' + res.delivery_fee.toLocaleString('en-US') + '</strong>';
         if (res.is_far_branch && res.extra_fee > 0) {
@@ -258,7 +265,7 @@
       } else {
         if (isFarCity) {
           const label = detectedLabel || 'your current city';
-          $('#locationMessage').html(`<span style="color:#9A7B18">Your location is <strong>${label}</strong> (~${Math.round(minDist)} km from nearest branch). Please select a delivery area below — far-branch extra charges will apply.</span>`);
+          $('#locationMessage').html(`<span style="color:#9A7B18">Your location is <strong>${esc(label)}</strong> (~${Math.round(minDist)} km from nearest branch). Please select a delivery area below — far-branch extra charges will apply.</span>`);
           if (nearest) {
             $('#areas').val(nearest.id).trigger('change');
           }
@@ -268,7 +275,7 @@
           $('#citySelect').val(nearest.city_id);
         }
         $('#areas').val(nearest.id).trigger('change');
-        $('#locationMessage').html(`<span style="color:#14532D">Detected: ${detectedLabel ? detectedLabel + ' → ' : ''}${nearest.name} (${minDist.toFixed(1)} km away)</span>`);
+        $('#locationMessage').html(`<span style="color:#14532D">Detected: ${esc(detectedLabel ? detectedLabel + ', ' : '')}${esc(nearest.name)} (${minDist.toFixed(1)} km away)</span>`);
         previewDeliveryFee();
       }
     }).fail(function(){
@@ -367,8 +374,8 @@
       product.variants.forEach(function(v, idx){
         $vList.append(`
           <label class="sc-opt-row">
-            <span><strong>${v.name}</strong> <small style="color:var(--grey)">Rs. ${parseFloat(v.price).toLocaleString('en-US')}</small></span>
-            <input type="radio" name="product_variant" value="${v.price}" data-name="${v.name}" ${idx === 0 ? 'checked' : ''} onchange="updateModalTotal()">
+            <span><strong>${esc(v.name)}</strong> <small style="color:var(--grey)">Rs. ${parseFloat(v.price).toLocaleString('en-US')}</small></span>
+            <input type="radio" name="product_variant" value="${v.price}" data-name="${esc(v.name)}" ${idx === 0 ? 'checked' : ''} onchange="updateModalTotal()">
           </label>
         `);
       });
@@ -383,8 +390,8 @@
       product.options.forEach(function(opt, idx){
         $dList.append(`
           <label class="sc-opt-row">
-            <span>${opt}</span>
-            <input type="radio" name="product_option" value="${opt}" ${idx === 0 ? 'checked' : ''}>
+            <span>${esc(opt)}</span>
+            <input type="radio" name="product_option" value="${esc(opt)}" ${idx === 0 ? 'checked' : ''}>
           </label>
         `);
       });
@@ -399,8 +406,8 @@
       product.addons.forEach(function(ad){
         $aList.append(`
           <label class="sc-opt-row">
-            <span>${ad.name} <small style="color:var(--grey)">+ Rs. ${parseFloat(ad.price).toLocaleString('en-US')}</small></span>
-            <input type="checkbox" class="addon-checkbox" value="${ad.price}" data-id="${ad.id}" data-name="${ad.name}" onchange="updateModalTotal()">
+            <span>${esc(ad.name)} <small style="color:var(--grey)">+ Rs. ${parseFloat(ad.price).toLocaleString('en-US')}</small></span>
+            <input type="checkbox" class="addon-checkbox" value="${ad.price}" data-id="${ad.id}" data-name="${esc(ad.name)}" onchange="updateModalTotal()">
           </label>
         `);
       });
@@ -473,7 +480,7 @@
         if (res.status === 'time_error') {
           Swal.fire({
             icon: 'warning',
-            title: 'Working Hours',
+            title: 'Not available now',
             text: res.message,
             confirmButtonColor: '#BB961F',
             confirmButtonText: 'Back'
@@ -547,10 +554,10 @@
 
         const img = item.image ? `${imageBase}/${item.image}` : fallbackImg;
         let meta = '';
-        if (item.variant && item.variant.name) meta += `<div>${item.variant.name}</div>`;
-        if (item.option) meta += `<div>Option: ${item.option}</div>`;
+        if (item.variant && item.variant.name) meta += `<div>${esc(item.variant.name)}</div>`;
+        if (item.option) meta += `<div>Option: ${esc(item.option)}</div>`;
         if (item.addons && item.addons.length) {
-          meta += `<div>+ ${item.addons.map(a => a.name).join(', ')}</div>`;
+          meta += `<div>+ ${esc(item.addons.map(a => a.name).join(', '))}</div>`;
         }
 
         html += `
@@ -560,11 +567,11 @@
               <h5>${$('<div>').text(item.name).html()}</h5>
               <div class="ci-price">Rs. ${price.toLocaleString('en-US')} each ${meta}</div>
               <span class="qty">
-                <button type="button" onclick="changeCartQty('${id}', 'minus')" aria-label="Decrease quantity">&minus;</button>
+                <button type="button" data-cart="${esc(id)}" data-act="minus" aria-label="Decrease quantity">&minus;</button>
                 <span>${qty}</span>
-                <button type="button" onclick="changeCartQty('${id}', 'plus')" aria-label="Increase quantity">+</button>
+                <button type="button" data-cart="${esc(id)}" data-act="plus" aria-label="Increase quantity">+</button>
               </span><br>
-              <button type="button" class="ci-remove" onclick="changeCartQty('${id}', 'remove')">Remove</button>
+              <button type="button" class="ci-remove" data-cart="${esc(id)}" data-act="remove">Remove</button>
             </div>
             <div class="ci-line">Rs. ${line.toLocaleString('en-US')}</div>
           </div>`;
@@ -593,6 +600,10 @@
       updateCartCount();
     });
   };
+
+  $('#cartItems').on('click', '[data-cart]', function(){
+    changeCartQty($(this).attr('data-cart'), $(this).attr('data-act'));
+  });
 
   $('#clearCartBtn').on('click', function(){
     $.post("{{ route('cart.clear') }}", {

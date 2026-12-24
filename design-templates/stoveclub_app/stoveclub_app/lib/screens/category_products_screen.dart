@@ -35,6 +35,9 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     if (_selected > 0) {
       final id = widget.home.categories[_selected - 1].id;
       list = list.where((p) => p.categoryId == id).toList();
+      // Dishes of the same sub category stay together under one heading.
+      final groups = list.map((p) => p.subcategory ?? '').toSet().toList()..sort((a, b) => a.isEmpty ? -1 : (b.isEmpty ? 1 : 0));
+      list = [for (final g in groups) ...list.where((p) => (p.subcategory ?? '') == g)];
     }
     if (_query.trim().isNotEmpty) {
       final q = _query.toLowerCase();
@@ -43,8 +46,16 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     return list;
   }
 
+  /// Heading above dish [i] when a new sub category starts there.
+  String? _heading(List<Product> list, int i) {
+    final name = list[i].subcategory;
+    if (_selected == 0 || name == null || (i > 0 && list[i - 1].subcategory == name)) return null;
+    return name;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final products = _products;
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Menu')),
@@ -73,7 +84,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
             ),
           ),
           Expanded(
-            child: _products.isEmpty
+            child: products.isEmpty
                 ? const AppEmptyState(
                     icon: Icons.restaurant_menu,
                     title: 'No products found',
@@ -81,12 +92,23 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    itemCount: _products.length,
+                    itemCount: products.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) => ProductCard(
-                      product: _products[i],
-                      restaurant: widget.home.restaurant,
-                    ),
+                    itemBuilder: (_, i) {
+                      final heading = _heading(products, i);
+                      final card = ProductCard(product: products[i], restaurant: widget.home.restaurant);
+                      if (heading == null) return card;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 10),
+                            child: Text(heading, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                          ),
+                          card,
+                        ],
+                      );
+                    },
                   ),
           ),
         ],

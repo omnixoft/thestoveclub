@@ -132,8 +132,16 @@ class FloatingCartBar extends StatelessWidget {
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                     ),
                   ),
-                  const Spacer(),
-                  const Text('View Cart', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'View Cart',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Text(
                     'Rs. ${total.toStringAsFixed(0)}',

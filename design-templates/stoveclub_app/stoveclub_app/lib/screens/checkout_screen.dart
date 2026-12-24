@@ -178,23 +178,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) return 'Required';
-                        if (v.trim().length < 10)
-                          return 'Please enter a valid phone number';
-                        return null;
+                        final digits = v.replaceAll(RegExp(r'\D'), '');
+                        return RegExp(r'^(0092|92|0)?3\d{9}$').hasMatch(digits)
+                            ? null
+                            : 'Enter a mobile number, e.g. 0300 1234567';
                       },
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _addressController,
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        labelText: cart.orderType == OrderType.delivery
-                            ? 'Full Address *'
-                            : 'Landmark / Note *',
+                    if (cart.orderType == OrderType.delivery) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _addressController,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: 'Full Address *',
+                        ),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
                       ),
-                      validator: (v) =>
-                          (v == null || v.trim().isEmpty) ? 'Required' : null,
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -241,6 +242,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       )
                     else
                       DropdownButtonFormField<Branch>(
+                        isExpanded: true,
                         value: cart.selectedBranch,
                         decoration: const InputDecoration(
                           labelText: 'Select Branch *',
@@ -249,7 +251,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             .map(
                               (b) => DropdownMenuItem(
                                 value: b,
-                                child: Text(b.name),
+                                child: Text(b.name, overflow: TextOverflow.ellipsis),
                               ),
                             )
                             .toList(),

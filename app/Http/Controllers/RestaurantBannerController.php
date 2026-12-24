@@ -79,9 +79,9 @@ class RestaurantBannerController extends Controller
             }
             $banner->delete();
 
-            return redirect()->back()->with('success', 'Banner Deleted Successfully');
+            return response()->json(['success' => 'Banner Deleted Successfully', 'reload' => true]);
         }
 
-        return redirect()->back()->with('error', 'Banner not found');
+        return response()->json(['error' => 'Banner not found'], 404);
     }
 }

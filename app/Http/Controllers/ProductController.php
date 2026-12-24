@@ -22,9 +22,9 @@ class ProductController extends Controller
         $authRestaurantId = Auth::user()->restaurant_id;
 
         // Sirf login restaurant ke products dikhayein
-        $Product = Product::with(['category', 'addons', 'subcategory'])
+        $Product = Product::with(['category', 'subcategory', 'soldOutBranches:id,name'])
             ->where('restaurant_id', $authRestaurantId)
-            ->latest()
+            ->orderBy('category_id')->inMenuOrder()
             ->get();
 
         return view('restourent.product.index', compact('Product'));
@@ -41,7 +41,9 @@ class ProductController extends Controller
         // Sirf is restaurant ki categories load karein
         $categories = Category::where('restaurant_id', $authRestaurantId)->get();
 
-        return view('restourent.product.create', compact('categories'));
+        $subcategories = Subcategory::where('restaurant_id', $authRestaurantId)->orderBy('sort_order')->get();
+
+        return view('restourent.product.create', compact('categories', 'subcategories'));
     }
 
     public function store(Request $request)
@@ -51,17 +53,31 @@ class ProductController extends Controller
         $categoryId = $request->category_id; // Category ID ko variable mein le lein
 
         $validator = Validator::make($request->all(), [
-            'category_id' => 'required',
+            'category_id' => ['required', Rule::exists('categories', 'id')->where('restaurant_id', $authRestaurantId)],
+            'subcategory_id' => ['nullable', Rule::exists('subcategories', 'id')->where('category_id', $categoryId)],
             'name' => [
                 'required',
                 Rule::unique('products')->where(function ($query) use ($authRestaurantId, $categoryId) {
                     return $query->where('restaurant_id', $authRestaurantId)
-                        ->where('category_id', $categoryId); // Ab ye category wise check karega
+                        ->where('category_id', $categoryId) // Ab ye category wise check karega
+                        ->whereNull('deleted_at');
                 })->ignore($editId),
             ],
-            'price' => 'required|numeric',
+            'price' => 'required|numeric|min:1|max:999999',
+            'sort_order' => 'nullable|integer|min:0|max:9999',
+            'variant_name.*' => 'nullable|string|max:100|distinct:ignore_case',
+            'variant_price.*' => 'nullable|required_with:variant_name.*|numeric|min:1|max:999999',
+            'option_name.*' => 'nullable|string|max:100',
+            'addon_name.*' => 'nullable|string|max:100',
+            'addon_price.*' => 'nullable|required_with:addon_name.*|numeric|min:0|max:999999',
             'image' => $editId ? 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:8192' : 'required|image|mimes:jpg,jpeg,png,webp,gif|max:8192',
-            'veg_nonveg' => 'required',
+            'veg_nonveg' => 'required|in:veg,nonveg',
+        ], [
+            'variant_price.*.required_with' => 'Every size needs a price.',
+            'variant_price.*.min' => 'A size price has to be at least Rs. 1.',
+            'addon_price.*.required_with' => 'Every add-on needs a price. Use 0 if it is free.',
+            'addon_price.*.min' => 'An add-on price cannot be negative.',
+            'price.min' => 'The price has to be at least Rs. 1.',
         ]);
 
         if ($validator->fails()) {
@@ -81,6 +97,8 @@ class ProductController extends Controller
         // 3. Set Product Data
         $product->restaurant_id = $authRestaurantId;
         $product->category_id = $request->category_id;
+        $product->subcategory_id = $request->subcategory_id;
+        $product->sort_order = $request->integer('sort_order');
         $product->name = $request->name;
         $product->slug = Str::slug($request->name);
         $product->price = $request->price;
@@ -124,24 +142,21 @@ class ProductController extends Controller
 
         $product->save();
 
-        WebsiteCache::clearHomepage($authRestaurantId);
-
         // 5. Addons Logic
-        if ($request->edit_id) {
-            ProductAddon::where('product_id', $product->id)->delete();
-        }
-
-        if ($request->has('addon_name')) {
-            foreach ($request->addon_name as $key => $addonName) {
-                if (! empty($addonName)) {
-                    $addon = new ProductAddon;
-                    $addon->product_id = $product->id;
-                    $addon->name = $addonName;
-                    $addon->price = $request->addon_price[$key] ?? 0;
-                    $addon->save();
-                }
+        // Kept add-ons keep their id, so carts that already hold them still work.
+        $kept = [];
+        foreach ($request->input('addon_name', []) as $key => $addonName) {
+            if (! empty($addonName)) {
+                $addon = ProductAddon::where('product_id', $product->id)->find($request->input("addon_id.$key")) ?? new ProductAddon;
+                $addon->product_id = $product->id;
+                $addon->name = $addonName;
+                $addon->price = $request->addon_price[$key];
+                $addon->save();
+                $kept[] = $addon->id;
             }
         }
+        ProductAddon::where('product_id', $product->id)->whereNotIn('id', $kept)->delete();
+        WebsiteCache::clearHomepage($authRestaurantId);
 
         return response()->json($msg);
     }
@@ -150,10 +165,7 @@ class ProductController extends Controller
     {
         $product = Product::where('restaurant_id', Auth::user()->restaurant_id)->find($request->product_id);
         if ($product) {
-            $product->is_available = $request->status;
-            $product->save();
-
-            WebsiteCache::clearHomepage($product->restaurant_id);
+            $product->setAvailable($request->boolean('status'), Auth::user()->branch_id);
 
             return response()->json(['success' => true, 'message' => 'Status updated successfully!']);
         }
@@ -175,7 +187,7 @@ class ProductController extends Controller
 
         $categories = Category::where('restaurant_id', $authRestaurantId)->get();
 
-        $subcategories = Subcategory::where('category_id', $product->category_id)->get();
+        $subcategories = Subcategory::where('restaurant_id', $authRestaurantId)->orderBy('sort_order')->get();
 
         return view('restourent.product.edit', compact(
             'product',
@@ -194,16 +206,7 @@ class ProductController extends Controller
             ->first();
 
         if ($product) {
-            // 1. Image delete karein server se
-            $path = public_path('restaurant_images/product/'.$product->image);
-            if (! empty($product->image) && file_exists($path)) {
-                @unlink($path);
-            }
-
-            // 2. Is product se linked Addons delete karein
-            ProductAddon::where('product_id', $product->id)->delete();
-
-            // 3. Product delete karein
+            // Soft delete: old orders and reports still need the dish.
             $product->delete();
 
             WebsiteCache::clearHomepage($authRestaurantId);

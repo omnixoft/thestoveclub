@@ -58,6 +58,10 @@ class CityController extends Controller
     {
         $city = City::where('restaurant_id', Auth::user()->restaurant_id)->find($id);
         if ($city) {
+            abort_if(
+                Area::where('city_id', $city->id)->exists() || Branch::where('city_id', $city->id)->exists(),
+                422, 'This city still has areas or a branch. Remove those first.'
+            );
             $city->delete();
 
             return response()->json(['success' => 'City Deleted Successfully', 'reload' => true]);
@@ -71,6 +75,7 @@ class CityController extends Controller
         // 'restaurantArea' relation ko eager load karein
         $areas = Area::with('restaurantArea')
             ->where('city_id', (int) $city_id)
+            ->has('restaurantArea')
             ->get();
 
         if ($areas->isEmpty()) {
@@ -83,6 +88,9 @@ class CityController extends Controller
     public function getDeliveryFee($area_id, Request $request)
     {
         $details = RestaurantArea::where('area_id', $area_id)->first();
+        if (! $details) {
+            return response()->json(['status' => 'error', 'message' => 'We do not deliver to this area yet.']);
+        }
         $baseFee = (int) ($details?->delivery_fee ?? 0);
         $extraFee = 0;
         $isFar = false;

@@ -120,6 +120,9 @@
                                 </a>
                             </li>
 
+                            <li><a class="ai-icon" href="{{ route('order.home') }}"><i class="flaticon-013-checkmark"></i><span class="nav-text">Orders</span></a></li>
+                            <li><a class="ai-icon" href="{{ route('revenue.index') }}"><i class="flaticon-086-star"></i><span class="nav-text">Revenue</span></a></li>
+
                             <li><a class="has-arrow ai-icon" href="/roles" aria-expanded="false">
                                     <i class="flaticon-072-printer"></i>
                                     <span class="nav-text">Roles</span>

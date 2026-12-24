@@ -33,7 +33,7 @@
             <td>
               <div style="display:flex;align-items:center;gap:12px">
                 <img src="{{ $catImg }}" alt="{{ $cat->name }}" onerror="this.src='{{ asset('website-assets/assets/home/images/karahi.webp') }}'" style="width:42px;height:42px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex-shrink:0">
-                <strong>{{ $cat->name }}</strong>
+                <div><strong>{{ $cat->name }}</strong><br><small class="muted">{{ $cat->products_count }} dishes{{ $cat->products_count ? '' : ', hidden until you add one' }}</small></div>
               </div>
             </td>
             <td>{{ $cat->sort_order ?? 0 }}</td>
@@ -75,7 +75,7 @@
         <input class="inp" id="catName" name="name" required placeholder="e.g. Chicken Karahi">
       </div>
       <div class="field">
-        <label for="catSort">Sort Order</label>
+        <label for="catSort">Place in the menu (smaller comes first)</label>
         <input class="inp" id="catSort" name="sort_order" type="number" value="0">
       </div>
       <div class="field">
@@ -118,20 +118,17 @@
         toast('Category saved');
         location.reload();
       },
-      error: function(){ toast('Failed to save category', 'err'); }
+      error: showFailure
     });
   });
 
   window.toggleCatStatus = function(id, checked){
     $.post("{{ route('category.updateStatus') }}", { _token: csrf, category_id: id, status: checked ? 1 : 0 }, function(){
       toast(checked ? 'Category enabled' : 'Category disabled');
-    }).fail(function(){ toast('Failed to update status', 'err'); });
+    }).fail(showFailure);
   };
 
-  window.deleteCat = function(id){
-    if (!confirm('Delete this category?')) return;
-    $.get("{{ url('Category/delete') }}/" + id, function(){ location.reload(); });
-  };
+  window.deleteCat = id => adminDelete("{{ url('Category/delete') }}/" + id, 'Delete this category? This only works when it has no dishes.');
 })();
 </script>
 @endpush

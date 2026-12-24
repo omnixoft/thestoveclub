@@ -65,6 +65,17 @@ class StaffAuthProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Opens or closes the branch for customer orders.
+  Future<void> setAcceptingOrders(bool accepting) async {
+    await StaffApiService.instance.toggleBranchAvailability(!accepting);
+    try {
+      _user = (await StaffApiService.instance.getMe()).user;
+      notifyListeners();
+    } catch (_) {
+      // The change is saved; the profile refreshes on the next load.
+    }
+  }
+
   Future<void> logout() async {
     await StaffApiService.instance.logout();
     _user = null;

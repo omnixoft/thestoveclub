@@ -123,10 +123,11 @@ class StaffApiService {
     return Map<String, dynamic>.from(res.data['data'] as Map);
   }
 
-  Future<List<StaffOrder>> getOrders({String? status, String? type}) async {
+  Future<List<StaffOrder>> getOrders({String? status, String? type, String? date}) async {
     final res = await _dio.get('/staff/orders', queryParameters: {
       if (status != null) 'status': status,
       if (type != null) 'type': type,
+      if (date != null) 'date': date,
     });
     final list = res.data['data']['orders'] as List<dynamic>;
     return list.map((e) => StaffOrder.fromJson(e as Map<String, dynamic>)).toList();
@@ -153,6 +154,7 @@ class StaffApiService {
   Future<Map<String, dynamic>> createOrder({
     required String orderType,
     int? tableId,
+    int? branchId,
     String? customerName,
     String? customerPhone,
     String? note,
@@ -161,6 +163,7 @@ class StaffApiService {
     final res = await _dio.post('/staff/orders', data: {
       'order_type': orderType,
       if (tableId != null) 'table_id': tableId,
+      if (branchId != null) 'branch_id': branchId,
       if (customerName != null) 'delivery_name': customerName,
       if (customerPhone != null) 'delivery_phone': customerPhone,
       if (note != null) 'note': note,

@@ -79,10 +79,13 @@ class AccessControlTest extends TestCase
         $this->actingAs($manager);
 
         $cart = [['product_id' => $product->id, 'name' => $product->name, 'price' => 500, 'qty' => 2]];
+        // The browser says Rs. 500, but the dish costs what the menu says.
+        $product->forceFill(['price' => 800, 'variants' => null])->save();
         $this->postJson('/orders/pos/store', ['total_amount' => 1, 'cart' => $cart])->assertOk()->assertJsonPath('success', true);
-        $this->assertDatabaseHas('orders', ['branch_id' => $branch->id, 'total_amount' => 1000, 'payment_status' => 'paid']);
+        $this->assertDatabaseHas('orders', ['branch_id' => $branch->id, 'total_amount' => 1600, 'payment_status' => 'paid']);
 
-        $this->postJson('/orders/pos/store', ['edit_id' => $foreign->id, 'cart' => $cart])->assertNotFound();
+        // An old order can never be overwritten from the counter.
+        $this->postJson('/orders/pos/store', ['edit_id' => $foreign->id, 'cart' => $cart])->assertOk();
         $this->assertEquals(100, $foreign->fresh()->total_amount);
     }
 

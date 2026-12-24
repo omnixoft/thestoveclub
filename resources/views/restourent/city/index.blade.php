@@ -71,12 +71,9 @@
     $.post("{{ route('store.City') }}", $(this).serialize(), function(res){
       if (res.errors) { toast(Object.values(res.errors)[0][0], 'err'); return; }
       location.reload();
-    }).fail(function(){ toast('Failed to save city', 'err'); });
+    }).fail(showFailure);
   });
-  window.deleteCity = function(id){
-    if (!confirm('Delete this city?')) return;
-    $.get("{{ url('cities/delete') }}/" + id, function(){ location.reload(); });
-  };
+  window.deleteCity = id => adminDelete("{{ url('cities/delete') }}/" + id, 'Delete this city?');
 })();
 </script>
 @endpush

@@ -83,7 +83,7 @@
                                                     <a href="#" class="btn btn-danger shadow btn-xs sharp"
                                                             data-url="{{ route('delete.Banners', $item->id) }}"
                                                             data-msg="Are you sure you want to delete this Banner?"
-                                                            data-method="get" onclick="logoutAndDeleteFunction(this)">
+                                                            data-method="DELETE" onclick="logoutAndDeleteFunction(this)">
                                                         <i class="fa fa-trash"></i>
                                                     </a>
                                                 </td>

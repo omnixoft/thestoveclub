@@ -72,3 +72,5 @@
   .menu-columns{grid-template-columns:1fr;gap:52px}
   .menu-featured-title{font-size:34px;letter-spacing:4px}
 }
+
+.menu-sub{grid-column:1/-1;margin:14px 0 2px;font-size:17px;color:var(--gold)}

@@ -116,7 +116,6 @@
                                                 @endforeach
                                             </select>
                                         </div>
-                                        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
                                     </div>
 
@@ -177,91 +176,5 @@
             $("#exampleModalpopover .modal-title").text("Create Permission");
         });
             });
-
-           var map = L.map('map').setView([25.3960, 68.3578], 13); // Default location (Hyderabad)
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-        var marker = L.marker([25.3960, 68.3578], {draggable: true}).addTo(map);
-
-        // 1. Address Search (Nominatim API - No Key Needed)
-        function freeSearch(query) {
-            if (query.length < 3) {
-                document.getElementById('search-results').innerHTML = '';
-                return;
-            }
-
-            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&addressdetails=1&limit=5`)
-                .then(res => res.json())
-                .then(data => {
-                    let html = '';
-                    data.forEach(item => {
-                        html += `<a class="list-group-item list-group-item-action" onclick="selectLocation(${item.lat}, ${item.lon}, '${item.display_name}', '${item.address.country_code}')">${item.display_name}</a>`;
-                    });
-                    document.getElementById('search-results').innerHTML = html;
-                });
-        }
-
-        // 2. Location Select karne ka function
-        function selectLocation(lat, lon, name, countryCode) {
-            document.getElementById('address_input').value = name;
-            document.getElementById('lat').value = lat;
-            document.getElementById('lng').value = lon;
-
-            // Country code ko uppercase karke save karein
-            var cCode = countryCode ? countryCode.toUpperCase() : '';
-            document.getElementById('country_code').value = cCode;
-
-            document.getElementById('search-results').innerHTML = '';
-
-            map.setView([lat, lon], 17);
-            marker.setLatLng([lat, lon]);
-
-            // Timezone aur Currency ke liye function call
-            autoSetDetails(cCode, lat, lon);
-        }
-
-        // 3. Currency aur Timezone Automate karein
-        async function autoSetDetails(countryCode, lat, lng) {
-            try {
-                // 1. Dynamic Currency Fetching (Rest Countries API)
-                const countryRes = await fetch(`https://restcountries.com/v3.1/alpha/${countryCode}`);
-                const countryData = await countryRes.json();
-
-                if (countryData && countryData[0]) {
-                    const country = countryData[0];
-                    // Currency Code nikalna (e.g., INR, SAR, PKR)
-                    const currencyCode = Object.keys(country.currencies)[0];
-                    document.getElementById('currency').value = currencyCode;
-                }
-
-                // 2. Dynamic Timezone Fetching (GeoJS API)
-                // Lat/Lng ke mutabiq exact timezone (Asia/Kolkata ya Asia/Riyadh)
-                const tzRes = await fetch(`https://get.geojs.io/v1/geo/timezone.json?latitude=${lat}&longitude=${lng}`);
-                const tzData = await tzRes.json();
-
-                if (tzData && tzData.timezone) {
-                    document.getElementById('timezone').value = tzData.timezone;
-                }
-
-            } catch (err) {
-                console.error("Error fetching dynamic data:", err);
-                // Fallback agar API block ho ya fail ho jaye
-                document.getElementById('currency').value = "USD";
-                document.getElementById('timezone').value = Intl.DateTimeFormat().resolvedOptions().timeZone;
-            }
-        }
-        // Marker drag karne par lat/lng update ho
-        marker.on('dragend', function(e) {
-            var pos = marker.getLatLng();
-            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.lat}&lon=${pos.lng}`)
-                .then(res => res.json())
-                .then(data => {
-                    if (data.address && data.address.country_code) {
-                        let cCode = data.address.country_code.toUpperCase();
-                        document.getElementById('country_code').value = cCode;
-                        // Naye coordinates ke sath function call karein
-                        autoSetDetails(cCode, pos.lat, pos.lng);
-                    }
-                });
-        });
     </script>
 @endsection

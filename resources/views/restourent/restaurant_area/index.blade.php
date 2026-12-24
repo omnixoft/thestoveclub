@@ -104,12 +104,9 @@
     $.post("{{ route('store.RestaurantArea') }}", $(this).serialize(), function(res){
       if (res.errors) { toast(Object.values(res.errors)[0][0], 'err'); return; }
       location.reload();
-    }).fail(function(){ toast('Failed to save delivery fee', 'err'); });
+    }).fail(showFailure);
   });
-  window.deleteFee = function(id){
-    if (!confirm('Delete this delivery fee?')) return;
-    $.get("{{ url('delivery-areas/delete') }}/" + id, function(){ location.reload(); });
-  };
+  window.deleteFee = id => adminDelete("{{ url('delivery-areas/delete') }}/" + id, 'Stop delivering to this area?');
 })();
 </script>
 @endpush

@@ -34,7 +34,7 @@
       </div>
       <div class="field">
         <label for="stripeSecret">Stripe Secret Key</label>
-        <input class="inp" id="stripeSecret" name="stripe_secret" type="password" value="{{ $int->stripe_secret ?? '' }}" placeholder="sk_live_...">
+        <input class="inp" id="stripeSecret" name="stripe_secret" type="password" autocomplete="off" placeholder="{{ $int?->stripe_secret ? 'Saved. Leave empty to keep it.' : 'sk_live_...' }}">
       </div>
     </div>
   </div>
@@ -74,7 +74,7 @@ document.getElementById('intForm').addEventListener('submit', function(e){
   e.preventDefault();
   $.post("{{ route('update.integrations') }}", $(this).serialize(), function(res){
     toast(res.message || 'Integrations updated!');
-  }).fail(function(){ toast('Failed to update integrations', 'err'); });
+  }).fail(showFailure);
 });
 </script>
 @endpush

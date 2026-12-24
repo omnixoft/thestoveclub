@@ -7,19 +7,20 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\OrderController;
 use App\Models\Branch;
 use App\Models\Category;
-use App\Models\InventoryItem;
 use App\Models\Order;
-use App\Models\Payment;
 use App\Models\Product;
-use App\Models\ProductRecipe;
+use App\Models\Restaurant;
 use App\Models\StaffAttendance;
-use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\OrderWorkflow;
+use App\Support\BusinessDay;
+use App\Support\WebsiteCache;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 /**
  * Role-based API for future staff apps (kitchen, rider, waiter, cashier,
@@ -30,23 +31,7 @@ class StaffController extends Controller
 {
     use InteractsWithStaff;
 
-    /** Allowed order-status transitions per role: from => [to, ...] */
-    private const TRANSITIONS = [
-        'branch-kitchen' => [
-            'accepted' => ['preparing'],
-            'preparing' => ['ready'],
-        ],
-        'rider' => [
-            'dispatched' => ['delivered'],
-        ],
-        'waiter' => [
-            'ready' => ['served'],
-        ],
-        'branch-cashier' => [
-            'pending' => ['accepted', 'cancelled'],
-            'ready' => ['dispatched', 'delivered'],
-        ],
-    ];
+    public function __construct(private OrderWorkflow $workflow) {}
 
     public function me(Request $request): JsonResponse
     {
@@ -69,8 +54,14 @@ class StaffController extends Controller
         }
 
         $branch = $user->branch_id ? Branch::find($user->branch_id) : null;
-        $today = $this->scopedOrders($user)->whereDate('created_at', today());
+        $today = $this->scopedOrders($user)->whereBetween('created_at', BusinessDay::range(BusinessDay::today()));
         $byStatus = (clone $today)
+            ->select('order_status', DB::raw('COUNT(*) as total'))
+            ->groupBy('order_status')
+            ->pluck('total', 'order_status');
+        // Unfinished orders count whatever their date: the kitchen is open past midnight.
+        $live = $this->scopedOrders($user)
+            ->unfinished()
             ->select('order_status', DB::raw('COUNT(*) as total'))
             ->groupBy('order_status')
             ->pluck('total', 'order_status');
@@ -79,13 +70,13 @@ class StaffController extends Controller
             'role' => $user->getRoleNames()->first(),
             'orders_today' => (clone $today)->count(),
             'by_status' => $byStatus,
-            'pending' => (int) ($byStatus['pending'] ?? 0),
-            'in_kitchen' => (int) ($byStatus['accepted'] ?? 0) + (int) ($byStatus['preparing'] ?? 0),
-            'preparing' => (int) ($byStatus['preparing'] ?? 0),
-            'ready' => (int) ($byStatus['ready'] ?? 0),
-            'dispatched' => (int) ($byStatus['dispatched'] ?? 0),
+            'pending' => (int) ($live['pending'] ?? 0),
+            'in_kitchen' => (int) ($live['accepted'] ?? 0) + (int) ($live['preparing'] ?? 0),
+            'preparing' => (int) ($live['preparing'] ?? 0),
+            'ready' => (int) ($live['ready'] ?? 0),
+            'dispatched' => (int) ($live['dispatched'] ?? 0),
             'delivered_today' => (int) ($byStatus['delivered'] ?? 0) + (int) ($byStatus['served'] ?? 0),
-            'is_accepting_orders' => !(bool) ($branch?->is_closed ?? false),
+            'is_accepting_orders' => ! ($branch ?? Restaurant::find($user->restaurant_id))?->is_closed,
             'operating_hours' => ($branch?->opening_time && $branch?->closing_time)
                 ? substr((string) $branch->opening_time, 0, 5) . ' - ' . substr((string) $branch->closing_time, 0, 5)
                 : 'Hours not set',
@@ -95,7 +86,8 @@ class StaffController extends Controller
             $data['sales_today'] = (float) (clone $today)
                 ->where('payment_status', 'paid')->sum('total_amount');
             $data['revenue_today'] = (float) (clone $today)
-                ->whereIn('order_status', ['delivered', 'served'])->sum('total_amount');
+                ->completed()->sum('total_amount');
+            $data['unpaid_total'] = (float) $this->scopedOrders($user)->awaitingPayment()->sum('total_amount');
         }
 
         if ($user->hasAnyRole(['waiter', ...self::MANAGER_ROLES], 'web')) {
@@ -121,20 +113,21 @@ class StaffController extends Controller
         }
 
         $period = $request->query('period', 'today');
-        $start = match ($period) {
-            'yesterday' => today()->subDay()->startOfDay(),
-            '7days' => today()->subDays(6)->startOfDay(),
-            'month' => today()->startOfMonth(),
-            default => today()->startOfDay(),
+        $day = Carbon::parse(BusinessDay::today());
+        [$from, $to] = match ($period) {
+            'yesterday' => [$day->copy()->subDay(), $day->copy()->subDay()],
+            '7days' => [$day->copy()->subDays(6), $day],
+            'month' => [$day->copy()->startOfMonth(), $day],
+            default => [$day, $day],
         };
-        $end = $period === 'yesterday' ? today()->subDay()->endOfDay() : now();
+        [$from, $to] = [$from->toDateString(), $to->toDateString()];
 
         $orders = $this->scopedOrders($user)
-            ->whereBetween('created_at', [$start, $end])
+            ->whereBetween('created_at', BusinessDay::range($from, $to))
             ->get(['id', 'order_status', 'payment_method', 'payment_status', 'total_amount']);
 
         $totalOrders = $orders->count();
-        $successful = $orders->whereIn('order_status', ['delivered', 'served']);
+        $successful = $orders->whereIn('order_status', Order::FINISHED);
         $cancelled = $orders->where('order_status', 'cancelled');
         $active = $orders->whereIn('order_status', ['pending', 'accepted', 'preparing', 'ready', 'dispatched']);
 
@@ -145,9 +138,10 @@ class StaffController extends Controller
         $fulfilmentRate = $totalOrders > 0 ? round(($successfulCount / $totalOrders) * 100, 1) : 0.0;
         $cancellationRate = $totalOrders > 0 ? round(($cancelledCount / $totalOrders) * 100, 1) : 0.0;
 
-        $paymentBreakdown = $orders->groupBy(fn ($o) => strtolower((string) ($o->payment_method ?: 'cod')))
+        // Only completed sales, so the methods add up to the revenue above.
+        $paymentBreakdown = $successful->groupBy(fn ($o) => $o->payment_status === 'unpaid' ? 'Not paid yet' : Order::METHOD_LABELS[$o->payment_method])
             ->map(fn ($group, $method) => [
-                'method' => strtoupper($method),
+                'method' => $method,
                 'count' => $group->count(),
                 'amount' => round((float) $group->sum('total_amount'), 2),
             ])
@@ -174,6 +168,8 @@ class StaffController extends Controller
             return $user;
         }
 
+        $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+
         $query = $this->scopedOrders($user)->with(['items', 'branch', 'table']);
 
         // Sensible default queues per role when no status filter is sent.
@@ -185,19 +181,24 @@ class StaffController extends Controller
             $query->where('order_status', 'dispatched');
         } elseif ($user->hasRole('waiter', 'web')) {
             $query->where('order_type', 'dine_in')
-                ->whereNotIn('order_status', ['served', 'delivered', 'cancelled']);
+                ->where(fn ($q) => $q->unfinished()->orWhere(fn ($unpaid) => $unpaid->awaitingPayment()));
         }
 
         if ($request->filled('type')) {
             $query->where('order_type', $request->query('type'));
+        }
+        if ($request->filled('date')) {
+            $query->whereBetween('created_at', BusinessDay::range($request->query('date')));
         }
         if ($request->filled('since')) {
             $query->where('updated_at', '>', $request->query('since'));
         }
 
         $orders = $query
-            ->orderByRaw("CASE WHEN order_status IN ('pending','accepted','preparing') THEN 0 ELSE 1 END")
-            ->orderBy('created_at')
+            // Unfinished orders first, oldest on top; then finished ones, newest on top.
+            ->orderByRaw("CASE WHEN order_status IN ('delivered','served','cancelled') THEN 1 ELSE 0 END")
+            ->orderByRaw("CASE WHEN order_status IN ('delivered','served','cancelled') THEN NULL ELSE id END")
+            ->orderByDesc('id')
             ->limit(100)
             ->get();
 
@@ -240,101 +241,49 @@ class StaffController extends Controller
             return $this->fail('Order not found', 404);
         }
 
-        if (! $this->canTransition($user, $order->order_status, $data['status'])) {
+        if (! $this->workflow->canMove($user, $order->order_status, $data['status'])) {
             return $this->fail(
                 "Your role cannot move an order from {$order->order_status} to {$data['status']}.",
                 403
             );
         }
 
-        $this->applyStatus($order, $data['status'], $user, $data['note'] ?? null);
+        $this->workflow->move($order, $data['status'], $user, $data['note'] ?? null);
 
         return $this->ok($this->formatOrder($order->fresh(['items', 'branch', 'table'])));
     }
 
     public function assignRider(Request $request, int $id): JsonResponse
     {
-        $user = $this->staffUser($request, self::MANAGER_ROLES);
+        $user = $this->staffUser($request, [...self::MANAGER_ROLES, 'branch-cashier']);
         if ($user instanceof JsonResponse) {
             return $user;
         }
 
-        $data = $request->validate(['rider_id' => ['required', 'integer', 'exists:users,id']]);
-
+        $data = $request->validate(['rider_id' => ['required', 'integer']]);
         $order = $this->scopedOrders($user)->find($id);
         if (! $order) {
             return $this->fail('Order not found', 404);
         }
 
-        $rider = User::role('rider', 'web')->find($data['rider_id']);
-        if (! $rider || ($user->branch_id && $rider->branch_id && $rider->branch_id !== $user->branch_id)) {
-            return $this->fail('Rider not found in your branch', 422);
-        }
-
-        if (Schema::hasTable('staff_attendances')) {
-            $branchHasAttendanceToday = StaffAttendance::whereDate('attendance_date', now()->toDateString())
-                ->when($user->branch_id, fn ($q) => $q->where('branch_id', $user->branch_id))
-                ->exists();
-
-            if ($branchHasAttendanceToday) {
-                $riderCheckedIn = StaffAttendance::where('user_id', $rider->id)
-                    ->whereDate('attendance_date', now()->toDateString())
-                    ->whereNotNull('check_in_at')
-                    ->whereNull('check_out_at')
-                    ->exists();
-                if (! $riderCheckedIn) {
-                    return $this->fail('Selected rider is not checked in today', 422);
-                }
-
-                $busy = Order::where('rider_id', $rider->id)
-                    ->where('order_status', 'dispatched')
-                    ->where('id', '!=', $order->id)
-                    ->exists();
-                if ($busy) {
-                    return $this->fail('Selected rider is already on an active delivery', 422);
-                }
-            }
-        }
-
-        $order->rider_id = $rider->id;
-        $order->rider_name = $rider->name;
-        $order->save();
-
-        if ($order->order_status === 'ready') {
-            $this->applyStatus($order, 'dispatched', $user, 'Rider assigned');
-        }
-
-        $this->notifyUser(
-            $rider->id,
-            'order_assigned',
-            'New Delivery Assigned',
-            "Order {$order->unique_order_id} has been assigned to you.",
-            ['order_id' => $order->id, 'unique_order_id' => $order->unique_order_id]
-        );
+        $this->workflow->assignRider($order, $data['rider_id'], $user);
 
         return $this->ok($this->formatOrder($order->fresh(['items', 'branch', 'table'])));
     }
 
     public function riders(Request $request): JsonResponse
     {
-        $user = $this->staffUser($request, self::MANAGER_ROLES);
+        $user = $this->staffUser($request, [...self::MANAGER_ROLES, 'branch-cashier']);
         if ($user instanceof JsonResponse) {
             return $user;
         }
 
-        $riders = User::role('rider', 'web')
+        $riders = User::withRole('rider')
             ->when($user->branch_id, fn ($q) => $q->where('branch_id', $user->branch_id))
             ->when($user->restaurant_id, fn ($q) => $q->where('restaurant_id', $user->restaurant_id))
             ->get(['id', 'name', 'phone', 'branch_id', 'is_online', 'last_latitude', 'last_longitude', 'location_updated_at']);
 
-        $checkedInIds = Schema::hasTable('staff_attendances')
-            ? StaffAttendance::whereIn('user_id', $riders->pluck('id'))
-                ->whereDate('attendance_date', now()->toDateString())
-                ->whereNotNull('check_in_at')
-                ->whereNull('check_out_at')
-                ->pluck('user_id')
-                ->all()
-            : [];
+        $checkedInIds = StaffAttendance::onDuty()->whereIn('user_id', $riders->pluck('id'))->pluck('user_id')->all();
 
         $mapped = $riders->map(function ($r) use ($checkedInIds) {
             $activeDeliveries = Order::where('rider_id', $r->id)
@@ -448,9 +397,11 @@ class StaffController extends Controller
 
         $categories = Category::where('restaurant_id', $restaurantId)
             ->available()->orderBy('sort_order')->get(['id', 'name', 'image']);
-        $products = Product::with('addons:id,product_id,name,price')
+        $products = Product::with(['addons:id,product_id,name,price', 'soldOutBranches:id'])
             ->where('restaurant_id', $restaurantId)
-            ->availableForSale()->orderBy('name')->get();
+            // Sold-out products stay listed so staff can switch them back on.
+            ->whereHas('category', fn ($q) => $q->available())
+            ->inMenuOrder()->get();
 
         return $this->ok([
             'categories' => $categories,
@@ -461,7 +412,7 @@ class StaffController extends Controller
                 'price' => (float) $p->price,
                 'image' => $p->image ? asset('public/restaurant_images/product/'.$p->image) : null,
                 'category_id' => $p->category_id,
-                'is_available' => (bool) $p->is_available,
+                'is_available' => $p->is_available && ! $p->isSoldOutAt($user->branch_id),
                 'variants' => is_array($p->variants) ? array_values($p->variants) : [],
                 'options' => is_array($p->options) ? array_values($p->options) : [],
                 'addons' => collect($p->addons)->map(fn ($a) => [
@@ -486,78 +437,38 @@ class StaffController extends Controller
             return $this->fail('Product not found', 404);
         }
 
-        $product->is_available = $data['is_available'];
-        $product->save();
+        $product->setAvailable($data['is_available'], $user->branch_id);
 
-        return $this->ok(['id' => $product->id, 'is_available' => (bool) $product->is_available]);
+        return $this->ok(['id' => $product->id, 'is_available' => $product->is_available && ! $product->isSoldOutAt($user->branch_id)]);
     }
 
     /** Create a dine-in / takeaway order from waiter or cashier app. */
-    public function createOrder(Request $request, OrderController $orderController): JsonResponse
+    public function createOrder(Request $request, OrderController $orders): JsonResponse
     {
         $user = $this->staffUser($request, ['waiter', 'branch-cashier', ...self::MANAGER_ROLES]);
         if ($user instanceof JsonResponse) {
             return $user;
         }
 
-        $data = $request->validate([
+        $branch = $this->workingBranch($request);
+        $request->validate([
             'order_type' => ['required', 'in:dine_in,takeaway,pickup'],
-            'table_id' => ['nullable', 'integer', 'exists:tables,id'],
+            'table_id' => ['required_if:order_type,dine_in', 'nullable', Rule::exists('tables', 'id')->where('branch_id', $branch->id)],
             'delivery_name' => ['nullable', 'string', 'max:120'],
             'delivery_phone' => ['nullable', 'string', 'max:30'],
             'note' => ['nullable', 'string', 'max:500'],
-            'items' => ['required', 'array', 'min:1'],
-        ]);
+            'items' => ['required', 'array', 'min:1', 'max:50'],
+        ], ['table_id.required_if' => 'Select a table for dine-in orders']);
 
-        $branch = Branch::find($user->branch_id);
-        $restaurantId = $user->restaurant_id ?? $branch?->restaurant_id;
-        if (! $branch || ! $restaurantId) {
-            return $this->fail('Your account is not linked to a branch', 422);
-        }
+        $order = $orders->storeForStaff($user, $branch, $request->all());
 
-        if ($data['order_type'] === 'dine_in' && empty($data['table_id'])) {
-            return $this->fail('Select a table for dine-in orders', 422);
-        }
-
-        $request->merge([
-            'restaurant_id' => $restaurantId,
-            'branch_id' => $branch->id,
-            'delivery_name' => $data['delivery_name'] ?? 'Walk-in Customer',
-            'delivery_phone' => $data['delivery_phone'] ?? '-',
-            'fulladdress' => $data['order_type'] === 'dine_in' ? 'Dine-in' : 'Takeaway',
-            'payment_method' => 'cod',
-            'order_source' => 'offline',
-            'subtotal' => 0,
-            'delivery_fee' => 0,
-            'grand_total' => 0,
-        ]);
-
-        $response = $orderController->store($request);
-        if ($response->getStatusCode() >= 400) {
-            return $response;
-        }
-
-        $payload = $response->getData(true);
-        $order = Order::where('unique_order_id', $payload['order_id'] ?? null)->first();
-        if ($order) {
-            $order->forceFill([
-                'table_id' => $data['table_id'] ?? null,
-                'waiter_id' => $user->hasRole('waiter', 'web') ? $user->id : $order->waiter_id,
-                'cashier_id' => $user->hasRole('branch-cashier', 'web') ? $user->id : $order->cashier_id,
-                'order_status' => 'accepted',
-            ])->save();
-            $this->recordHistory($order, 'pending', 'accepted', $user, 'Staff order created');
-
-            if (! empty($data['table_id'])) {
-                Table::whereKey($data['table_id'])->update([
-                    'status' => 'occupied',
-                    'waiter_id' => $user->id,
-                    'last_booked_at' => now(),
-                ]);
-            }
-        }
-
-        return response()->json(array_merge(['success' => true], $payload), 201);
+        return response()->json([
+            'success' => true,
+            'status' => 'success',
+            'order_id' => $order->unique_order_id,
+            'total' => number_format((float) $order->total_amount, 2),
+            'data' => $this->formatOrder($order->fresh(['items', 'branch', 'table'])),
+        ], 201);
     }
 
     public function collectPayment(Request $request, int $id): JsonResponse
@@ -569,7 +480,7 @@ class StaffController extends Controller
 
         $data = $request->validate([
             'method' => ['nullable', 'in:cash,card,cod,online'],
-            'amount' => ['nullable', 'numeric', 'min:0'],
+            'amount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ]);
 
         $order = $this->scopedOrders($user)->find($id);
@@ -577,22 +488,7 @@ class StaffController extends Controller
             return $this->fail('Order not found', 404);
         }
 
-        DB::transaction(function () use ($order, $data, $user) {
-            $order->payment_status = 'paid';
-            $order->cashier_id = $order->cashier_id ?? $user->id;
-            $order->save();
-
-            Payment::updateOrCreate(
-                ['order_id' => $order->id],
-                [
-                    'restaurant_id' => $order->restaurant_id,
-                    'branch_id' => $order->branch_id,
-                    'amount' => $data['amount'] ?? $order->total_amount,
-                    'method' => ($data['method'] ?? 'cash') === 'cash' ? 'cod' : $data['method'],
-                    'status' => 'success',
-                ]
-            );
-        });
+        $this->workflow->collectPayment($order, $user, $data['method'] ?? 'cash', isset($data['amount']) ? (float) $data['amount'] : null);
 
         return $this->ok($this->formatOrder($order->fresh(['items', 'branch', 'table'])));
     }
@@ -610,9 +506,10 @@ class StaffController extends Controller
             'close_reason' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $branch = Branch::query()
+        // The owner's switch is for the whole store; staff of a branch close their own branch only.
+        $branch = ! $user->branch_id && empty($data['branch_id']) ? Restaurant::find($user->restaurant_id) : Branch::query()
             ->when($user->restaurant_id, fn ($q) => $q->where('restaurant_id', $user->restaurant_id))
-            ->find($data['branch_id'] ?? $user->branch_id);
+            ->find($user->branch_id ?? $data['branch_id'] ?? null);
         if (! $branch) {
             return $this->fail('Branch not found', 404);
         }
@@ -621,6 +518,7 @@ class StaffController extends Controller
             'is_closed' => $data['is_closed'],
             'close_reason' => $data['is_closed'] ? ($data['close_reason'] ?? null) : null,
         ])->save();
+        WebsiteCache::clearHomepage($branch->restaurant_id ?? $branch->id);
 
         return $this->ok([
             'id' => $branch->id,
@@ -656,194 +554,6 @@ class StaffController extends Controller
         return $query->whereRaw('1 = 0');
     }
 
-    private function canTransition(User $user, string $from, string $to): bool
-    {
-        if ($from === $to) {
-            return false;
-        }
-        if ($user->hasAnyRole(self::MANAGER_ROLES, 'web')) {
-            $flow = ['pending', 'accepted', 'preparing', 'ready', 'dispatched', 'delivered'];
-            if ($to === 'cancelled') {
-                return ! in_array($from, ['delivered', 'served', 'cancelled'], true);
-            }
-            if ($to === 'served') {
-                return $from === 'ready';
-            }
-            $fromIndex = array_search($from, $flow, true);
-            $toIndex = array_search($to, $flow, true);
-
-            return $fromIndex !== false && $toIndex !== false && $toIndex > $fromIndex;
-        }
-
-        foreach (self::TRANSITIONS as $role => $map) {
-            if ($user->hasRole($role, 'web') && in_array($to, $map[$from] ?? [], true)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function applyStatus(Order $order, string $status, User $user, ?string $note = null): void
-    {
-        $from = $order->order_status;
-
-        DB::transaction(function () use ($order, $status, $user, $note, $from) {
-            $order->order_status = $status;
-
-            if ($status === 'delivered') {
-                $order->order_delivery_time = now();
-                $order->payment_status = 'paid';
-                Payment::where('order_id', $order->id)->update(['status' => 'success']);
-            }
-            if ($status === 'cancelled') {
-                $order->payment_status = 'unpaid';
-                Payment::where('order_id', $order->id)->update(['status' => 'failed']);
-            }
-            if ($status === 'served' && $order->table_id) {
-                Table::whereKey($order->table_id)->update([
-                    'status' => 'available',
-                    'waiter_id' => null,
-                    'customer_name' => null,
-                    'customer_phone' => null,
-                ]);
-            }
-
-            $order->save();
-            $this->recordHistory($order, $from, $status, $user, $note);
-
-            if ($status === 'ready') {
-                $this->deductRecipesForOrder($order, $user);
-            }
-        });
-
-        $this->dispatchStatusNotifications($order, $status);
-    }
-
-    private function deductRecipesForOrder(Order $order, User $user): void
-    {
-        if (! Schema::hasTable('product_recipes') || ! Schema::hasTable('inventory_items')) {
-            return;
-        }
-
-        $order->loadMissing('items');
-        foreach ($order->items as $orderItem) {
-            if (! $orderItem->product_id) {
-                continue;
-            }
-            $recipes = ProductRecipe::where('product_id', $orderItem->product_id)
-                ->where(function ($q) use ($orderItem) {
-                    $q->whereNull('variant_name');
-                    if ($orderItem->variant) {
-                        $q->orWhere('variant_name', $orderItem->variant);
-                    }
-                })
-                ->get();
-
-            foreach ($recipes as $recipe) {
-                $item = InventoryItem::whereKey($recipe->inventory_item_id)
-                    ->when($order->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $order->branch_id)->orWhereNull('branch_id')))
-                    ->first();
-                if (! $item) {
-                    continue;
-                }
-
-                $deductQty = round((float) $recipe->quantity * (int) $orderItem->quantity, 3);
-                if ($deductQty <= 0) {
-                    continue;
-                }
-
-                $item->current_quantity = max(0, (float) $item->current_quantity - $deductQty);
-                $item->save();
-
-                StockMovement::create([
-                    'inventory_item_id' => $item->id,
-                    'branch_id' => $order->branch_id,
-                    'type' => 'order_deduction',
-                    'quantity' => -$deductQty,
-                    'unit_cost' => $item->average_cost_per_unit,
-                    'total_cost' => round($deductQty * (float) $item->average_cost_per_unit, 2),
-                    'order_id' => $order->id,
-                    'note' => "Order {$order->unique_order_id} ready",
-                    'created_by' => $user->id,
-                ]);
-
-                if ($item->isLowStock()) {
-                    $this->notifyBranchRoles(
-                        $item->restaurant_id,
-                        $item->branch_id,
-                        ['branch', 'Restaurant', 'branch-kitchen'],
-                        'low_stock',
-                        'Low Stock Alert',
-                        "{$item->name} is low ({$item->current_quantity} / {$item->minimum_quantity} {$item->unit}).",
-                        ['inventory_item_id' => $item->id]
-                    );
-                }
-            }
-        }
-    }
-
-    private function dispatchStatusNotifications(Order $order, string $status): void
-    {
-        $payload = ['order_id' => $order->id, 'unique_order_id' => $order->unique_order_id, 'status' => $status];
-
-        if ($status === 'accepted') {
-            $this->notifyBranchRoles(
-                $order->restaurant_id,
-                $order->branch_id,
-                ['branch-kitchen'],
-                'new_order',
-                'New Kitchen Order',
-                "Order {$order->unique_order_id} is ready to prepare.",
-                $payload
-            );
-        } elseif ($status === 'ready') {
-            if ($order->order_type === 'dine_in') {
-                if ($order->waiter_id) {
-                    $this->notifyUser($order->waiter_id, 'order_ready', 'Dine-in Order Ready', "Order {$order->unique_order_id} is ready to serve.", $payload);
-                } else {
-                    $this->notifyBranchRoles($order->restaurant_id, $order->branch_id, ['waiter'], 'order_ready', 'Dine-in Order Ready', "Order {$order->unique_order_id} is ready to serve.", $payload);
-                }
-            } else {
-                $this->notifyBranchRoles(
-                    $order->restaurant_id,
-                    $order->branch_id,
-                    ['branch', 'branch-cashier'],
-                    'order_ready',
-                    'Order Ready',
-                    "Order {$order->unique_order_id} is ready for dispatch/pickup.",
-                    $payload
-                );
-            }
-        } elseif ($status === 'cancelled') {
-            $this->notifyBranchRoles(
-                $order->restaurant_id,
-                $order->branch_id,
-                ['branch-kitchen', 'branch-cashier'],
-                'order_cancelled',
-                'Order Cancelled',
-                "Order {$order->unique_order_id} was cancelled.",
-                $payload
-            );
-        }
-    }
-
-    private function recordHistory(Order $order, ?string $from, string $to, User $user, ?string $note): void
-    {
-        if (! Schema::hasTable('order_status_histories')) {
-            return;
-        }
-        DB::table('order_status_histories')->insert([
-            'order_id' => $order->id,
-            'changed_by' => $user->id,
-            'from_status' => $from,
-            'to_status' => $to,
-            'note' => $note,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     private function capabilities(User $user): array
     {
         $caps = ['view_orders', 'view_dashboard', 'view_menu', 'check_in', 'view_notifications'];
@@ -865,7 +575,7 @@ class StaffController extends Controller
             $caps = array_merge($caps, ['manage_tables', 'create_order', 'mark_served']);
         }
         if ($user->hasRole('branch-cashier', 'web')) {
-            $caps = array_merge($caps, ['accept_orders', 'collect_payment', 'create_order', 'view_sales', 'view_present_now']);
+            $caps = array_merge($caps, ['accept_orders', 'assign_rider', 'view_riders', 'collect_payment', 'create_order', 'view_sales', 'view_present_now']);
         }
 
         return array_values(array_unique($caps));
@@ -875,8 +585,8 @@ class StaffController extends Controller
     {
         $branch = $user->branch_id ? Branch::find($user->branch_id) : null;
         $restaurant = $user->restaurant_id
-            ? \App\Models\Restaurant::find($user->restaurant_id)
-            : ($branch?->restaurant_id ? \App\Models\Restaurant::find($branch->restaurant_id) : null);
+            ? Restaurant::find($user->restaurant_id)
+            : ($branch?->restaurant_id ? Restaurant::find($branch->restaurant_id) : null);
 
         $hours = ($branch?->opening_time && $branch?->closing_time)
             ? substr((string) $branch->opening_time, 0, 5) . ' - ' . substr((string) $branch->closing_time, 0, 5)
@@ -894,6 +604,8 @@ class StaffController extends Controller
             'restaurant_name' => $restaurant?->name ?? 'The Stove Club',
             'branch_id' => $user->branch_id,
             'branch_name' => $branch?->name,
+            // Owners have no branch of their own and pick one when taking an order.
+            'branches' => $this->branchChoices()->map->only(['id', 'name'])->values(),
             'branch_phone' => $branch?->phone ?? $restaurant?->phone,
             'branch_address' => $branch?->address ?? $restaurant?->address,
             'operating_hours' => $hours,
@@ -926,7 +638,7 @@ class StaffController extends Controller
             'rider_id' => $order->rider_id,
             'rider_name' => $order->rider_name,
             'waiter_id' => $order->waiter_id,
-            'created_at' => optional($order->created_at)?->timezone('Asia/Karachi')->format('d M Y, h:i A'),
+            'created_at' => $order->created_at?->timezone(BusinessDay::TZ)->format('d M Y, h:i A'),
             'updated_at' => optional($order->updated_at)?->toIso8601String(),
             'items' => $order->items->map(fn ($item) => [
                 'id' => $item->id,
@@ -942,7 +654,7 @@ class StaffController extends Controller
             ])->values(),
         ];
 
-        if ($detailed && Schema::hasTable('order_status_histories')) {
+        if ($detailed) {
             $data['history'] = DB::table('order_status_histories')
                 ->where('order_id', $order->id)
                 ->orderBy('created_at')

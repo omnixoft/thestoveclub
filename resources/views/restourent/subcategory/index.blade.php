@@ -67,6 +67,10 @@
         <label for="subName">Sub Category Name</label>
         <input class="inp" id="subName" name="name" required placeholder="e.g. Boneless Karahi">
       </div>
+      <div class="field">
+        <label for="subSort">Place in the category (smaller comes first)</label>
+        <input class="inp" id="subSort" name="sort_order" type="number" min="0" max="9999" value="0">
+      </div>
     </div>
     <div class="modal-f">
       <button type="button" class="btn btn-line" data-close>Cancel</button>
@@ -84,6 +88,7 @@
     document.getElementById('subEditId').value = sub ? sub.id : '';
     document.getElementById('subCatId').value = sub ? sub.category_id : '';
     document.getElementById('subName').value = sub ? sub.name : '';
+    document.getElementById('subSort').value = sub ? sub.sort_order : 0;
     document.getElementById('subModalTitle').textContent = sub ? 'Edit Sub Category' : 'Add Sub Category';
     openAdminModal('subModal');
   };
@@ -93,13 +98,10 @@
     $.post("{{ route('store.Subcategory') }}", $(this).serialize(), function(res){
       if (res.errors) { toast(Object.values(res.errors)[0][0], 'err'); return; }
       location.reload();
-    }).fail(function(){ toast('Failed to save sub category', 'err'); });
+    }).fail(showFailure);
   });
 
-  window.deleteSub = function(id){
-    if (!confirm('Delete this sub category?')) return;
-    $.get("{{ url('Subcategory/delete') }}/" + id, function(){ location.reload(); });
-  };
+  window.deleteSub = id => adminDelete("{{ url('Subcategory/delete') }}/" + id, 'Delete this sub category? Its dishes stay in the category.');
 })();
 </script>
 @endpush

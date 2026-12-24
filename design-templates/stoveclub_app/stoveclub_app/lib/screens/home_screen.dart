@@ -107,7 +107,8 @@ class _HomeScreenState extends State<HomeScreen> {
               const SliverToBoxAdapter(child: SectionHeader(title: 'Popular 🔥')),
               SliverToBoxAdapter(
                 child: SizedBox(
-                  height: 210,
+                  // Photo and spacing, plus two lines of text at the phone's text size.
+                  height: 144 + MediaQuery.textScalerOf(context).scale(40),
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -137,11 +138,11 @@ class _HomeScreenState extends State<HomeScreen> {
               sliver: home.categories.isEmpty
                   ? const SliverToBoxAdapter(child: Text('No categories found'))
                   : SliverGrid(
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 150,
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
-                        childAspectRatio: 0.78,
+                        mainAxisExtent: 112 + MediaQuery.textScalerOf(context).scale(32),
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (_, i) => _categoryCard(home.categories[i], home),
@@ -356,7 +357,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Icon(icon, size: 18, color: AppTheme.textPrimary),
               const SizedBox(width: 6),
-              Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
             ],
           ),
         ),
@@ -422,7 +423,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(12),
                   child: cat.image != null
                       ? CachedNetworkImage(imageUrl: cat.image!, fit: BoxFit.cover, width: double.infinity)
-                      : Container(color: AppTheme.primarySoft, child: const Icon(Icons.fastfood, color: AppTheme.primary)),
+                      : Container(width: double.infinity, color: AppTheme.primarySoft, child: const Icon(Icons.fastfood, color: AppTheme.primary)),
                 ),
               ),
               const SizedBox(height: 6),

@@ -14,6 +14,9 @@ class StaffUser {
   final bool isClosed;
   final bool isOnline;
 
+  /// Owners only: they have no branch of their own and pick one for each order.
+  final List<({int id, String name})> branches;
+
   StaffUser({
     required this.id,
     required this.name,
@@ -29,6 +32,7 @@ class StaffUser {
     this.operatingHours,
     this.isClosed = false,
     required this.isOnline,
+    this.branches = const [],
   });
 
   String get primaryRole => roles.isNotEmpty ? roles.first : 'staff';
@@ -49,6 +53,9 @@ class StaffUser {
       operatingHours: json['operating_hours']?.toString(),
       isClosed: json['is_closed'] == true || json['is_closed'] == 1,
       isOnline: json['is_online'] == true || json['is_online'] == 1,
+      branches: [
+        for (final b in json['branches'] as List? ?? []) (id: (b['id'] as num).toInt(), name: b['name'].toString()),
+      ],
     );
   }
 }
@@ -172,6 +179,7 @@ class StaffTable {
   final String? customerName;
   final String? customerPhone;
   final String? note;
+  final int? branchId;
 
   StaffTable({
     required this.id,
@@ -181,12 +189,14 @@ class StaffTable {
     this.customerName,
     this.customerPhone,
     this.note,
+    this.branchId,
   });
 
   factory StaffTable.fromJson(Map<String, dynamic> json) {
     return StaffTable(
       id: (json['id'] as num).toInt(),
       tableName: (json['table_name'] ?? '').toString(),
+      branchId: (json['branch_id'] as num?)?.toInt(),
       seats: (json['seats'] as num?)?.toInt() ?? 4,
       status: (json['status'] ?? 'available').toString(),
       customerName: json['customer_name']?.toString(),

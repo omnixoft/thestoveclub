@@ -41,13 +41,16 @@
                 </div>
               </div>
             </td>
-            <td><span class="badge b-plain">{{ $prod->category->name ?? 'N/A' }}</span></td>
-            <td><strong>Rs. {{ number_format((float)$prod->price) }}</strong></td>
+            <td><div>{{ $prod->category->name ?? 'N/A' }}@if($prod->subcategory)<br><small class="muted">{{ $prod->subcategory->name }}</small>@endif</div></td>
+            <td><strong>@if($prod->variants)From @endif Rs. {{ number_format($prod->startingPrice()) }}</strong></td>
             <td>
               <label class="switch">
-                <input type="checkbox" @checked($prod->is_available == 1) onchange="toggleProdStatus({{ $prod->id }}, this.checked)">
+                <input type="checkbox" aria-label="Available" @checked($prod->is_available && ! $prod->isSoldOutAt(auth()->user()->branch_id)) @disabled(auth()->user()->branch_id && ! $prod->is_available) onchange="toggleProdStatus({{ $prod->id }}, this)">
                 <span class="tr"></span>
               </label>
+              @if(! auth()->user()->branch_id && $prod->is_available && $prod->soldOutBranches->isNotEmpty())
+                <small class="muted">Sold out: {{ $prod->soldOutBranches->pluck('name')->implode(', ') }}</small>
+              @endif
             </td>
             <td>
               <div class="act-row">
@@ -73,15 +76,12 @@
 <script>
 (function(){
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
-  window.toggleProdStatus = function(id, checked){
-    $.post("{{ route('product.updateStatus') }}", { _token: csrf, product_id: id, status: checked ? 1 : 0 }, function(){
-      toast(checked ? 'Product marked available' : 'Product marked unavailable');
-    }).fail(function(){ toast('Failed to update product', 'err'); });
+  window.toggleProdStatus = function(id, box){
+    $.post("{{ route('product.updateStatus') }}", { _token: csrf, product_id: id, status: box.checked ? 1 : 0 })
+      .done(() => toast(box.checked ? 'Dish is available' : 'Dish is sold out{{ auth()->user()->branch_id ? ' in your branch' : '' }}'))
+      .fail(xhr => { box.checked = !box.checked; showFailure(xhr); });
   };
-  window.deleteProd = function(id){
-    if (!confirm('Delete this product?')) return;
-    $.get("{{ url('Product/delete') }}/" + id, function(){ location.reload(); });
-  };
+  window.deleteProd = id => adminDelete("{{ url('Product/delete') }}/" + id, 'Delete this dish from the menu? Old orders and reports keep it.');
 })();
 </script>
 @endpush

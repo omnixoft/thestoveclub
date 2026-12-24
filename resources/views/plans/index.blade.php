@@ -65,7 +65,7 @@
                                                 <td>
                                                     <div class="d-flex justify-content-center">
                                                         <button class="btn btn-primary shadow btn-xs sharp me-1 edit-plan-btn"><i class="fa fa-pencil"></i></button>
-                                                        <button class="btn btn-danger shadow btn-xs sharp" data-url="{{ route('Plans.delete', $item->id) }}" data-msg="Delete this plan?" data-method="get" onclick="logoutAndDeleteFunction(this)"><i class="fa fa-trash"></i></button>
+                                                        <button class="btn btn-danger shadow btn-xs sharp" data-url="{{ route('Plans.delete', $item->id) }}" data-msg="Delete this plan?" data-method="DELETE" onclick="logoutAndDeleteFunction(this)"><i class="fa fa-trash"></i></button>
                                                     </div>
                                                 </td>
                                             </tr>

@@ -25,7 +25,7 @@ class StaffOperationsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Carbon::setTestNow(Carbon::parse('2026-12-22 12:00:00', 'Asia/Karachi'));
+        Carbon::setTestNow(Carbon::parse('2026-12-22 12:00:00', 'Asia/Karachi')->utc());
 
         foreach (['super-admin', 'Restaurant', 'branch', 'branch-cashier', 'branch-kitchen', 'waiter', 'rider', 'user'] as $role) {
             Role::create(['name' => $role]);
@@ -111,7 +111,7 @@ class StaffOperationsTest extends TestCase
             ->assertJsonStructure(['data' => ['month', 'staff']]);
 
         $this->app['auth']->forgetGuards();
-        Carbon::setTestNow(Carbon::parse('2026-12-22 18:00:00', 'Asia/Karachi'));
+        Carbon::setTestNow(Carbon::parse('2026-12-22 18:00:00', 'Asia/Karachi')->utc());
         $this->withToken($waiterToken)->postJson('/api/v1/staff/attendance/check-out')
             ->assertOk()
             ->assertJsonPath('data.user_id', $this->users['waiter']->id);

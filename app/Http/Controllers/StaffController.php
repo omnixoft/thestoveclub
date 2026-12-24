@@ -6,6 +6,7 @@ use App\Models\Staff;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -19,22 +20,16 @@ class StaffController extends Controller
 
     public function index()
     {
-        $authRestaurantId = Auth::user()->restaurant_id;
-        $authBranchId = Auth::user()->branch_id;
-
-        $Staff = Staff::with('user.roles')->where('branch_id', $authBranchId)->get();
+        $branches = $this->branchChoices();
+        $Staff = $this->ownStaff()->with(['user.roles', 'branch'])->get();
 
         $roles = Role::whereNotIn('name', self::PROTECTED_ROLES)->get();
 
-        return view('restourent.staff.index', compact('Staff', 'roles'));
+        return view('restourent.staff.index', compact('Staff', 'roles', 'branches'));
     }
 
     public function store(Request $request)
     {
-        // Auth user se restaurant aur branch uthayein
-        $authRestaurantId = Auth::user()->restaurant_id;
-        $authBranchId = Auth::user()->branch_id; // Agar owner login hai toh uski main branch
-
         $staff = $request->filled('edit_id') ? $this->ownStaff()->findOrFail($request->edit_id) : null;
         $user = $staff ? User::findOrFail($staff->user_id) : null;
 
@@ -44,6 +39,11 @@ class StaffController extends Controller
             'password' => [$staff ? 'nullable' : 'required', 'min:8'],
             'role' => ['required', Rule::exists('roles', 'name'), Rule::notIn(self::PROTECTED_ROLES)],
             'status' => 'nullable|in:active,inactive',
+            'phone' => 'nullable|string|max:30',
+            'salary_type' => 'nullable|in:monthly,daily,hourly',
+            'salary_amount' => 'nullable|numeric|min:0|max:99999999',
+            'shift_start_time' => 'nullable|date_format:H:i,H:i:s',
+            'shift_end_time' => 'nullable|date_format:H:i,H:i:s',
             'cnic' => ['nullable', Rule::unique('staffs')->ignore($staff?->id)],
             'cnic_front' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
             'cnic_back' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
@@ -53,6 +53,8 @@ class StaffController extends Controller
             return response()->json(['errors' => $validator->errors()]);
         }
 
+        $branch = $this->workingBranch($request);
+
         if ($staff) {
             $msg = ['success' => 'Staff Updated Successfully', 'reload' => true];
         } else {
@@ -61,43 +63,49 @@ class StaffController extends Controller
             $msg = ['success' => 'Staff Created Successfully', 'reload' => true];
         }
 
-        // 1. User Update/Create
-        $user->name = $request->name;
-        $user->email = $request->email;
-        $user->restaurant_id = $authRestaurantId;
-        $user->branch_id = $authBranchId;
-        // Zaroori: User ko branch assign karein
-        $user->status = $request->status ?: 'active';
+        DB::transaction(function () use ($request, $user, $staff, $branch) {
+            // 1. User Update/Create
+            $user->name = $request->name;
+            $user->email = $request->email;
+            $user->restaurant_id = $branch->restaurant_id;
+            $user->branch_id = $branch->id;
+            $user->phone = $request->phone;
+            $user->salary_type = $request->salary_type ?: 'monthly';
+            $user->salary_amount = $request->salary_amount ?: 0;
+            $user->shift_start_time = $request->shift_start_time;
+            $user->shift_end_time = $request->shift_end_time;
+            $user->status = $request->status ?: 'active';
 
-        if ($request->filled('password')) {
-            $user->password = Hash::make($request->password);
-        }
-        $user->save();
+            if ($request->filled('password')) {
+                $user->password = Hash::make($request->password);
+            }
+            $user->save();
 
-        // Role assignment
-        $user->syncRoles([$request->role]);
+            // Role assignment
+            $user->syncRoles([$request->role]);
 
-        // 2. Staff Details Update/Create
-        $staff->user_id = $user->id;
-        $staff->branch_id = $authBranchId; // Migration ke mutabiq ye field required hai
-        $staff->phone = $request->phone;
-        $staff->cnic = $request->cnic;
-        $staff->address = $request->address;
-        $staff->bike_number = $request->bike_number;
-        $staff->license_number = $request->license_number;
-        $staff->specialization = $request->specialization;
-        $staff->shift = $request->shift;
-        $staff->status = $request->status ?: 'active';
+            // 2. Staff Details Update/Create
+            $staff->user_id = $user->id;
+            $staff->branch_id = $branch->id;
+            $staff->phone = $request->phone;
+            $staff->cnic = $request->cnic;
+            $staff->address = $request->address;
+            $staff->bike_number = $request->bike_number;
+            $staff->license_number = $request->license_number;
+            $staff->specialization = $request->specialization;
+            $staff->shift = $request->shift;
+            $staff->status = $request->status ?: 'active';
 
-        // Image Handling (Front & Back)
-        if ($request->hasFile('cnic_front')) {
-            $staff->cnic_front = $this->uploadFile($request->file('cnic_front'), 'f');
-        }
-        if ($request->hasFile('cnic_back')) {
-            $staff->cnic_back = $this->uploadFile($request->file('cnic_back'), 'b');
-        }
+            // Image Handling (Front & Back)
+            if ($request->hasFile('cnic_front')) {
+                $staff->cnic_front = $this->uploadFile($request->file('cnic_front'), 'f');
+            }
+            if ($request->hasFile('cnic_back')) {
+                $staff->cnic_back = $this->uploadFile($request->file('cnic_back'), 'b');
+            }
 
-        $staff->save();
+            $staff->save();
+        });
 
         return response()->json($msg);
     }
@@ -116,10 +124,11 @@ class StaffController extends Controller
     {
         $staff = $this->ownStaff()->find($id);
         if ($staff) {
-            User::where('id', $staff->user_id)->delete(); // User bhi delete ho jayega
-            $staff->delete();
+            // Attendance and order history belong to this login, so it is switched off, not erased.
+            User::where('id', $staff->user_id)->update(['status' => 'inactive']);
+            $staff->update(['status' => 'inactive']);
 
-            return response()->json(['success' => 'Staff Deleted Successfully', 'reload' => true]);
+            return response()->json(['success' => 'Staff member deactivated. They can no longer sign in.', 'reload' => true]);
         }
 
         return response()->json(['error' => 'Record Not Found']);
@@ -131,7 +140,7 @@ class StaffController extends Controller
         $auth = Auth::user();
 
         return Staff::whereHas('user', fn ($q) => $q
-            ->where('restaurant_id', $auth->restaurant_id)
+            ->when(! $auth->hasRole('super-admin'), fn ($r) => $r->where('restaurant_id', $auth->restaurant_id))
             ->when($auth->branch_id, fn ($b) => $b->where('branch_id', $auth->branch_id))
             ->whereDoesntHave('roles', fn ($r) => $r->whereIn('name', ['super-admin', 'Restaurant', 'branch'])));
     }

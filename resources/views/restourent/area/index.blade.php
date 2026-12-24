@@ -86,12 +86,9 @@
     $.post("{{ route('store.Area') }}", $(this).serialize(), function(res){
       if (res.errors) { toast(Object.values(res.errors)[0][0], 'err'); return; }
       location.reload();
-    }).fail(function(){ toast('Failed to save area', 'err'); });
+    }).fail(showFailure);
   });
-  window.deleteArea = function(id){
-    if (!confirm('Delete this area?')) return;
-    $.get("{{ url('areas/delete') }}/" + id, function(){ location.reload(); });
-  };
+  window.deleteArea = id => adminDelete("{{ url('areas/delete') }}/" + id, 'Delete this area?');
 })();
 </script>
 @endpush

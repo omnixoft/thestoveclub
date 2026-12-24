@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\Product;
 use App\Models\Subcategory;
 use App\Support\ImageUpload;
+use App\Support\WebsiteCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -50,7 +52,7 @@ class SubcategoryController extends Controller
                 }),
             ],
 
-            'sort_order' => 'required|integer|min:0',
+            'sort_order' => 'nullable|integer|min:0|max:9999',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:8192',
         ]);
 
@@ -88,6 +90,7 @@ class SubcategoryController extends Controller
         }
 
         $subcat->save();
+        WebsiteCache::clearHomepage($authRestaurantId);
 
         return response()->json($msg);
     }
@@ -98,7 +101,9 @@ class SubcategoryController extends Controller
         $subcat = Subcategory::where('id', $id)->where('restaurant_id', $authRestaurantId)->first();
 
         if ($subcat) {
+            Product::withTrashed()->where('subcategory_id', $subcat->id)->update(['subcategory_id' => null]);
             $subcat->delete();
+            WebsiteCache::clearHomepage($authRestaurantId);
 
             return response()->json(['success' => 'Subcategory Deleted Successfully', 'reload' => true]);
         }

@@ -12,6 +12,8 @@
   $authUser = auth()->user();
   $adminRestaurant = $restaurant ?? ($authUser?->restaurant_id ? \App\Models\Restaurant::find($authUser->restaurant_id) : \App\Models\Restaurant::first());
   $tc = $adminRestaurant?->theme_colors ?? [];
+  $isOwner = $authUser->hasAnyRole(['super-admin', 'Restaurant']);
+  $isManager = $isOwner || $authUser->hasRole('branch');
 @endphp
 @if(!empty($tc))
 <style>
@@ -42,12 +44,12 @@
 <body>
 @php
   $allAdminBranches = $adminRestaurant
-      ? \App\Models\Branch::where('restaurant_id', $adminRestaurant->id)->get()
+      ? \App\Models\Branch::where('restaurant_id', $adminRestaurant->id)->when($authUser->branch_id, fn ($q, $id) => $q->whereKey($id))->get()
       : collect();
   $totalBranchesCount = $allAdminBranches->count();
   $openBranchesCount = $allAdminBranches->filter(fn($b) => $b->isCurrentlyOpen())->count();
 
-  $isManuallyOpen = $adminRestaurant ? ($adminRestaurant->is_closed == 0) : true;
+  $isManuallyOpen = $adminRestaurant?->closedMessage() === null;
   $isStoreOpen = $isManuallyOpen && ($totalBranchesCount > 0 ? $openBranchesCount > 0 : true);
 
   if (!$isManuallyOpen) {
@@ -62,7 +64,8 @@
   }
 
   $initials = collect(explode(' ', $authUser->name ?? 'Admin'))->map(fn($w) => strtoupper(substr($w, 0, 1)))->take(2)->implode('');
-  $pendingCount = $adminRestaurant ? \App\Models\Order::where('restaurant_id', $adminRestaurant->id)->where('order_status', 'pending')->count() : 0;
+  $pendingCount = \App\Models\Order::visibleTo($authUser)->where('order_status', 'pending')->count();
+  $hoursLabel = $allAdminBranches->first()?->formattedHours() ?? 'Not set';
 @endphp
 
 <div id="app" class="on">
@@ -77,11 +80,13 @@
     </div>
 
     <nav class="nav" id="mainNav">
-      <a href="{{ route('restaurant.dashboard') }}" @class(['active' => request()->routeIs('restaurant.dashboard')])>
+      @if($isManager)
+      <a href="{{ route('dashboard') }}" @class(['active' => request()->routeIs('restaurant.dashboard', 'branch.dashboard')])>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         <span>Dashboard</span>
       </a>
 
+      @endif
       <div class="nav-group">Orders</div>
       <a href="{{ route('order.home') }}" @class(['active' => request()->routeIs('order.home')])>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h12l1 18H5L6 3Z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
@@ -93,6 +98,7 @@
         <span>Counter (POS)</span>
       </a>
 
+      @if($isManager)
       <div class="nav-group">Menu</div>
       <a href="{{ route('Category.home') }}" @class(['active' => request()->routeIs('Category.home')])>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
@@ -121,7 +127,20 @@
         <span>Area Wise Sales</span>
       </a>
 
+      <a href="{{ route('advanced.report') }}" @class(['active' => request()->routeIs('advanced.report')])>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>
+        <span>Dish &amp; Category Sales</span>
+      </a>
+
       <div class="nav-group">Operations</div>
+      <a href="{{ route('index.Staff') }}" @class(['active' => request()->routeIs('index.Staff')])>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.1.8 3.5 2.8 3.5 5.5"/></svg>
+        <span>Staff</span>
+      </a>
+      <a href="{{ route('table.index') }}" @class(['active' => request()->routeIs('table.index')])>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9h18M5 9v10M19 9v10M7 5h10l2 4H5Z"/></svg>
+        <span>Tables</span>
+      </a>
       <a href="{{ route('index.Branch') }}" @class(['active' => request()->routeIs('index.Branch') || request()->routeIs('branches.show')])>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10h18M5 10v10h14V10M4 10l2-5h12l2 5"/></svg>
         <span>Branches</span>
@@ -145,7 +164,14 @@
         <span>Reviews</span>
       </a>
 
+      <a href="{{ route('admin.abandoned_carts') }}" @class(['active' => request()->routeIs('admin.abandoned_carts')])>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h10.2L20 8H6"/></svg>
+        <span>Abandoned Carts</span>
+      </a>
+      @endif
+
       <div class="nav-group">Settings</div>
+      @if($isOwner)
       <a href="{{ route('view.integrations') }}" @class(['active' => request()->routeIs('view.integrations')])>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v5"/></svg>
         <span>Integrations</span>
@@ -154,12 +180,13 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2"/><circle cx="15" cy="10" r="1.2"/><circle cx="12" cy="15" r="1.2"/></svg>
         <span>Theme &amp; Colors</span>
       </a>
+      @endif
       <a href="#" onclick="openAdminModal('printerModal');return false;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 9V4h12v5M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v6H6z"/></svg>
         <span>Printer Settings</span>
       </a>
     </nav>
-    <div class="side-foot"><div class="hours"><b>Kitchen hours</b>Open daily · 7:00 PM – 2:00 AM</div></div>
+    <div class="side-foot"><div class="hours"><b>Kitchen hours</b>{{ $hoursLabel }}</div></div>
   </aside>
 
   <div class="main">
@@ -179,7 +206,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>
       </a>
 
-      <button class="status-pill {{ $isStoreOpen ? 'open' : 'closed' }}" id="storePill" title="Manage store availability (Hours: 7:00 PM – 2:00 AM)" onclick="openAdminModal('storeModal')">
+      <button class="status-pill {{ $isStoreOpen ? 'open' : 'closed' }}" id="storePill" title="Manage store availability (Hours: {{ $hoursLabel }})" @if($isOwner) onclick="openAdminModal('storeModal')" @else disabled @endif>
         <span class="dot"></span>
         <span class="lbl" id="storePillTxt">{{ $storePillLabel }}</span>
       </button>
@@ -279,10 +306,44 @@
   window.toast = function(msg, kind){
     const t = document.createElement('div');
     t.className = 'toast' + (kind === 'err' ? ' err' : '');
-    t.innerHTML = '<span>' + msg + '</span>';
+    t.textContent = msg;
     document.getElementById('toasts').appendChild(t);
     setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 320); }, 3200);
   };
+
+  /** Text typed by a person, made safe to place inside HTML. */
+  window.esc = function(text){
+    const box = document.createElement('div');
+    box.textContent = text ?? '';
+    return box.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+
+  /** Shows the server's own message when a request is refused. */
+  window.showFailure = function(xhr){
+    toast(xhr.responseJSON?.message || xhr.responseJSON?.error || 'Something went wrong. Please try again.', 'err');
+  };
+
+  window.adminDelete = function(url, question){
+    if (!confirm(question)) return;
+    $.ajax({ url: url, method: 'DELETE', headers: { 'X-CSRF-TOKEN': csrf } })
+      .done(function(res){ if (res.error) { toast(res.error, 'err'); return; } location.reload(); })
+      .fail(showFailure);
+  };
+
+  // Phones show each table row as a card, so every cell needs its column name.
+  document.querySelectorAll('.tbl').forEach(table => {
+    const names = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    table.classList.add('cards');
+    table.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => {
+      if (td.hasAttribute('colspan')) return;
+      td.dataset.label = names[i] || '';
+      if (td.children.length > 1) {
+        const box = document.createElement('div');
+        box.append(...td.childNodes);
+        td.append(box);
+      }
+    }));
+  });
 
   window.openAdminModal = function(id){
     const scrim = document.getElementById('modalScrim');
@@ -345,7 +406,7 @@
       document.getElementById('storeStateTxt').textContent = isOpen ? 'Store is Open' : 'Store is Closed';
       closeAdminModals();
       toast(res.message || 'Store availability updated');
-    }).fail(function(){ toast('Failed to update availability', 'err'); });
+    }).fail(showFailure);
   };
 
   // Printer Settings
@@ -378,8 +439,26 @@
       toast(res.message || 'Printer settings saved');
     }).fail(function(){ toast('Could not save printer settings', 'err'); });
   };
+
+  // New order alert: rings and shows a message on every admin page.
+  let newestOrder = null;
+  const bell = new Audio("{{ asset('public/assets/sounds/order-alert.mp3') }}");
+  function checkNewOrders(){
+    $.get("{{ route('restaurant.check-new-orders') }}", function(res){
+      const newest = res.orders.length ? res.orders[0].id : 0;
+      if (newestOrder !== null && newest > newestOrder) {
+        bell.play().catch(() => {});
+        toast('New order received: ' + (res.orders[0].unique_order_id || '#' + newest));
+        document.dispatchEvent(new CustomEvent('new-order'));
+      }
+      newestOrder = Math.max(newestOrder ?? 0, newest);
+    });
+  }
+  checkNewOrders();
+  setInterval(checkNewOrders, 15000);
 })();
 </script>
+@include('layouts.partials.order_receipt')
 @stack('scripts')
 </body>
 </html>

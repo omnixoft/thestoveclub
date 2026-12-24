@@ -112,3 +112,8 @@ footer a:hover{color:var(--gold)}
 @media(max-width:560px){
   .foot-grid{grid-template-columns:1fr}
 }
+
+/* phones: site name on one line */
+@media(max-width:480px){header.site .logo .mark{font-size:19px;white-space:nowrap}header.site .bar{gap:8px}}
+/* narrow phones: keep the cart button on the screen */
+@media(max-width:380px){header.site .logo .mark{font-size:17px}header.site .phone-link{display:none}.h-left,.h-right{gap:6px}.h-right .icon-btn,.h-left .icon-btn{width:36px}}

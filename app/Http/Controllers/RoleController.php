@@ -20,7 +20,7 @@ class RoleController extends Controller
     {
 
         $validator = Validator::make($request->all(), [
-            'condition_dashboards' => 'required|unique:roles,condition_dashboards',
+            'condition_dashboards' => 'required|integer|unique:roles,condition_dashboards,'.$request->edit_id,
             'name' => 'required|unique:roles,name,'.$request->edit_id,
         ]);
 

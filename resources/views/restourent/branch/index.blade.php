@@ -7,7 +7,7 @@
 @section('content')
 <div class="page-head">
   <div><h2>Branches</h2><p>Manage restaurant branches, edit details, or close a branch with a reason for customers.</p></div>
-  <div class="sp"><button type="button" class="btn btn-gold" onclick="openBranchModal()">+ Add Branch</button></div>
+  <div class="sp">@if(! auth()->user()->branch_id)<button type="button" class="btn btn-gold" onclick="openBranchModal()">+ Add Branch</button>@endif</div>
 </div>
 
 <div class="card pad">
@@ -62,18 +62,22 @@
             </td>
             <td>
               <div class="act-row">
+                @if(! auth()->user()->branch_id)
                 <button type="button" class="act-btn" title="Edit Branch" aria-label="Edit Branch" onclick='openBranchModal(@json($payload))'>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
+                @endif
                 <button type="button" class="act-btn" title="{{ $b->is_closed ? 'Reopen / Edit Reason' : 'Close Branch' }}" aria-label="{{ $b->is_closed ? 'Reopen Branch' : 'Close Branch' }}" onclick='openCloseBranchModal(@json($payload))'>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                 </button>
                 <a href="{{ route('branches.show', $b->id) }}" class="act-btn" title="Branch Analytics" aria-label="Branch Analytics">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>
                 </a>
+                @if(! auth()->user()->branch_id)
                 <button type="button" class="act-btn danger" title="Delete Branch" aria-label="Delete Branch" onclick="deleteBranch({{ $b->id }})">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
                 </button>
+                @endif
               </div>
             </td>
           </tr>
@@ -206,7 +210,7 @@
     $.post("{{ route('store.Branch') }}", $(this).serialize(), function(res){
       if (res.errors) { toast(Object.values(res.errors)[0][0], 'err'); return; }
       location.reload();
-    }).fail(function(){ toast('Failed to save branch', 'err'); });
+    }).fail(showFailure);
   });
 
   document.getElementById('closeBranchForm').addEventListener('submit', function(e){
@@ -225,13 +229,10 @@
     }, function(res){
       toast(res.message || 'Updated');
       location.reload();
-    }).fail(function(){ toast('Failed to update branch status', 'err'); });
+    }).fail(showFailure);
   });
 
-  window.deleteBranch = function(id){
-    if (!confirm('Delete this branch and its manager?')) return;
-    $.get("{{ url('branches/delete') }}/" + id, function(){ location.reload(); });
-  };
+  window.deleteBranch = id => adminDelete("{{ url('branches/delete') }}/" + id, 'Remove this branch? Its staff can no longer sign in. Orders and reports are kept.');
 })();
 </script>
 @endpush

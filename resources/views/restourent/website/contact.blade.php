@@ -32,7 +32,7 @@
         </div>
         <div class="c-card">
           <h3>Working Hours</h3>
-          <p>Monday – Sunday<br><strong>7:00 PM – 2:00 AM</strong></p>
+          <p>Monday – Sunday<br><strong>{{ $branches->first()?->formattedHours() ?? '' }}</strong></p>
         </div>
       </div>
 

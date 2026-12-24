@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AbandonedCart;
 use App\Models\Area;
 use App\Models\Branch;
+use App\Models\Product;
 use App\Models\Restaurant;
 use App\Models\RestaurantArea;
 use Illuminate\Http\Request;
@@ -58,31 +59,15 @@ class CartController extends Controller
             $branch = $allBranches->first(fn ($b) => $b->isCurrentlyOpen()) ?? $allBranches->first();
         }
 
-        if ($branch) {
-            if ($branch->is_closed) {
-                return response()->json([
-                    'status' => 'time_error',
-                    'message' => $branch->close_reason ?: "{$branch->name} is temporarily closed.",
-                ]);
-            }
-            if (! $branch->isWithinOperatingHours()) {
-                return response()->json([
-                    'status' => 'time_error',
-                    'message' => "{$branch->name} is currently closed. Ordering hours: {$branch->formattedHours()}.",
-                ]);
-            }
-        } elseif ($restaurant) {
-            date_default_timezone_set('Asia/Karachi');
-            $currentTime = date('H:i:s');
-            $openTime = '19:00:00';
-            $closeTime = '02:00:00';
-            if (! ($currentTime >= $openTime || $currentTime <= $closeTime)) {
-                return response()->json([
-                    'status' => 'time_error',
-                    'message' => 'Ordering is only available between 7:00 PM and 2:00 AM.',
-                ]);
-            }
+        $product = Product::where('restaurant_id', $res_id)->availableForSale()->find($request->id);
+        $problem = $restaurant?->closedMessage() ?? ($branch ? $branch->closedMessage() : 'No branch is taking orders right now.');
+        if (! $problem && (! $product || $product->isSoldOutAt($branch->id))) {
+            $problem = ($product->name ?? 'This dish').' is sold out right now.';
         }
+        if ($problem) {
+            return response()->json(['status' => 'time_error', 'message' => $problem]);
+        }
+
         $sessionKey = $this->getCartKey($res_id);
         $cart = session()->get($sessionKey, []);
 
@@ -99,12 +84,12 @@ class CartController extends Controller
 
         // Unique key like: 101_Half_Pepsi_5_8
         $cartKey = $request->id.'_'.$vName.'_'.$oName.$addonSuffix;
-        $quantity = max(1, (int) ($request->quantity ?? 1));
+        $quantity = min(50, max(1, (int) ($request->quantity ?? 1)));
         $unitPrice = $this->resolveUnitPrice($request);
 
         if (isset($cart[$cartKey])) {
             // Agar pehle se cart mein hai, toh nayi qty plus purani qty
-            $cart[$cartKey]['quantity'] += $quantity;
+            $cart[$cartKey]['quantity'] = min(50, $cart[$cartKey]['quantity'] + $quantity);
             $cart[$cartKey]['price'] = $unitPrice;
             if ($request->filled('area_id')) {
                 $cart[$cartKey]['area_id'] = $request->area_id;
@@ -142,7 +127,9 @@ class CartController extends Controller
         $cart = session()->get($sessionKey, []);
         if (isset($cart[$request->id])) {
             if ($request->action == 'plus') {
-                $cart[$request->id]['quantity']++;
+                $cart[$request->id]['quantity'] = min(50, $cart[$request->id]['quantity'] + 1);
+            } elseif ($request->action == 'remove') {
+                unset($cart[$request->id]);
             } else {
                 if ($cart[$request->id]['quantity'] > 1) {
                     $cart[$request->id]['quantity']--;
@@ -225,6 +212,7 @@ class CartController extends Controller
             ->get(['id', 'name', 'location', 'area_id', 'opening_time', 'closing_time', 'extra_delivery_fee', 'is_closed', 'close_reason']);
         $areas = Area::with(['city:id,name', 'restaurantArea'])
             ->where('restaurant_id', $restaurant->id)
+            ->has('restaurantArea')
             ->orderBy('name')
             ->get();
 

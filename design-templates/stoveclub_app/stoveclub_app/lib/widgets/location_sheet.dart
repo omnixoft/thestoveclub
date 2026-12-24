@@ -296,11 +296,15 @@ class _LocationSheetState extends State<LocationSheet> {
             children: [
               Icon(icon, size: 18, color: selected ? AppTheme.textPrimary : AppTheme.primary),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: selected ? AppTheme.textPrimary : AppTheme.primary,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: selected ? AppTheme.textPrimary : AppTheme.primary,
+                  ),
                 ),
               ),
             ],

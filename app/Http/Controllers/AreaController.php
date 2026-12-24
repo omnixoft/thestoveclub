@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Area;
+use App\Models\Branch;
 use App\Models\City;
+use App\Models\RestaurantArea;
+use App\Support\WebsiteCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -73,7 +76,11 @@ class AreaController extends Controller
     {
         $area = Area::where('restaurant_id', Auth::user()->restaurant_id)->find($id);
         if ($area) {
+            $branch = Branch::where('restaurant_id', $area->restaurant_id)->get()->first(fn (Branch $b) => $b->servesAreaNormally($area->id));
+            abort_if($branch !== null, 422, "This area belongs to {$branch?->name}. Remove it from the branch first.");
+            RestaurantArea::where('area_id', $area->id)->delete();
             $area->delete();
+            WebsiteCache::clearHomepage($area->restaurant_id);
 
             return response()->json(['success' => 'Area Deleted Successfully', 'reload' => true]);
         }

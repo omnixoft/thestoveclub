@@ -9,6 +9,9 @@ use App\Models\InventoryItem;
 use App\Models\Product;
 use App\Models\ProductRecipe;
 use App\Models\StockMovement;
+use App\Models\User;
+use App\Services\OrderWorkflow;
+use App\Support\BusinessDay;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +21,8 @@ class StaffInventoryController extends Controller
 {
     use InteractsWithStaff;
 
+    public function __construct(private OrderWorkflow $workflow) {}
+
     public function items(Request $request): JsonResponse
     {
         $user = $this->staffUser($request, [...self::MANAGER_ROLES, 'branch-kitchen']);
@@ -25,7 +30,7 @@ class StaffInventoryController extends Controller
             return $user;
         }
 
-        $items = $this->scopeBranchQuery(InventoryItem::query(), $user)
+        $items = $this->itemsFor($user)
             ->when($request->filled('category'), fn ($q) => $q->where('category', $request->query('category')))
             ->orderBy('name')
             ->get();
@@ -96,7 +101,7 @@ class StaffInventoryController extends Controller
             return $user;
         }
 
-        $itemIds = $this->scopeBranchQuery(InventoryItem::query(), $user)->pluck('id');
+        $itemIds = $this->itemsFor($user)->pluck('id');
         $movements = StockMovement::with(['item:id,name,unit', 'creator:id,name'])
             ->whereIn('inventory_item_id', $itemIds)
             ->when($request->filled('inventory_item_id'), fn ($q) => $q->where('inventory_item_id', $request->query('inventory_item_id')))
@@ -141,12 +146,13 @@ class StaffInventoryController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $item = $this->scopeBranchQuery(InventoryItem::query(), $user)->find($data['inventory_item_id']);
+        $item = $this->itemsFor($user)->find($data['inventory_item_id']);
         if (! $item) {
             return $this->fail('Inventory item not found', 404);
         }
 
         $movement = DB::transaction(function () use ($item, $data, $user) {
+            $item = InventoryItem::lockForUpdate()->findOrFail($item->id);
             $rawQty = abs((float) $data['quantity']);
             $signedQty = match ($data['type']) {
                 'wastage', 'transfer_out' => -$rawQty,
@@ -155,7 +161,8 @@ class StaffInventoryController extends Controller
             };
 
             $unitCost = isset($data['unit_cost']) ? (float) $data['unit_cost'] : (float) $item->average_cost_per_unit;
-            $newQty = max(0, (float) $item->current_quantity + $signedQty);
+            $newQty = round((float) $item->current_quantity + $signedQty, 3);
+            abort_if($newQty < 0, 422, "Only {$item->current_quantity} {$item->unit} of {$item->name} is in stock.");
 
             if ($data['type'] === 'purchase' && $rawQty > 0 && isset($data['unit_cost'])) {
                 $existingVal = max(0, (float) $item->current_quantity) * (float) $item->average_cost_per_unit;
@@ -179,17 +186,7 @@ class StaffInventoryController extends Controller
                 'created_by' => $user->id,
             ]);
 
-            if ($item->isLowStock()) {
-                $this->notifyBranchRoles(
-                    $item->restaurant_id,
-                    $item->branch_id,
-                    ['branch', 'Restaurant', 'branch-kitchen'],
-                    'low_stock',
-                    'Low Stock Alert',
-                    "{$item->name} is low ({$item->current_quantity} / {$item->minimum_quantity} {$item->unit}).",
-                    ['inventory_item_id' => $item->id]
-                );
-            }
+            $this->workflow->warnIfLow($item);
 
             return $movement;
         });
@@ -241,6 +238,12 @@ class StaffInventoryController extends Controller
             'quantity' => ['required', 'numeric', 'gt:0'],
         ]);
 
+        $restaurantId = $user->restaurant_id ?? Branch::find($user->branch_id)?->restaurant_id;
+        if (! Product::where('restaurant_id', $restaurantId)->whereKey($data['product_id'])->exists()
+            || ! $this->itemsFor($user)->whereKey($data['inventory_item_id'])->exists()) {
+            return $this->fail('Dish or stock item not found', 404);
+        }
+
         $recipe = ProductRecipe::updateOrCreate(
             [
                 'product_id' => $data['product_id'],
@@ -260,7 +263,7 @@ class StaffInventoryController extends Controller
             return $user;
         }
 
-        $items = $this->scopeBranchQuery(InventoryItem::query(), $user)
+        $items = $this->itemsFor($user)
             ->whereColumn('current_quantity', '<=', 'minimum_quantity')
             ->orderBy('name')
             ->get();
@@ -275,21 +278,22 @@ class StaffInventoryController extends Controller
             return $user;
         }
 
-        $month = $request->query('month', now()->format('Y-m'));
-        $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
-        $end = $start->copy()->endOfMonth();
+        $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
+        $month = $request->query('month') ?: substr(BusinessDay::today(), 0, 7);
+        $period = BusinessDay::range($month.'-01', Carbon::parse($month.'-01')->endOfMonth()->toDateString());
 
-        $items = $this->scopeBranchQuery(InventoryItem::query(), $user)->get();
+        $items = $this->itemsFor($user)->get();
         $itemIds = $items->pluck('id');
 
         $movements = StockMovement::with('item:id,category')
             ->whereIn('inventory_item_id', $itemIds)
-            ->whereBetween('created_at', [$start, $end])
+            ->whereBetween('created_at', $period)
             ->get();
 
         $purchasesTotal = (float) $movements->where('type', 'purchase')->sum('total_cost');
         $wastageTotal = (float) $movements->where('type', 'wastage')->sum('total_cost');
-        $usageTotal = (float) $movements->where('type', 'order_deduction')->sum('total_cost');
+        $usageTotal = (float) $movements->where('type', 'order_deduction')->sum('total_cost')
+            - (float) $movements->where('type', 'order_return')->sum('total_cost');
         $stockValue = (float) $items->sum(fn ($i) => (float) $i->current_quantity * (float) $i->average_cost_per_unit);
 
         $byCategory = $movements->where('type', 'purchase')
@@ -305,6 +309,17 @@ class StaffInventoryController extends Controller
             'low_stock_count' => $items->filter->isLowStock()->count(),
             'purchases_by_category' => $byCategory,
         ]);
+    }
+
+    /** The branch's own items plus the ones the owner shares between all branches. */
+    private function itemsFor(User $user)
+    {
+        if (! $user->branch_id || $user->hasRole('super-admin', 'web')) {
+            return $this->scopeBranchQuery(InventoryItem::query(), $user);
+        }
+
+        return InventoryItem::where('restaurant_id', $user->restaurant_id ?? Branch::find($user->branch_id)?->restaurant_id)
+            ->where(fn ($q) => $q->where('branch_id', $user->branch_id)->orWhereNull('branch_id'));
     }
 
     private function formatItem(InventoryItem $i): array

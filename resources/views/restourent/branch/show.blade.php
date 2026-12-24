@@ -13,7 +13,7 @@
 <div class="grid g4" style="margin-bottom:20px">
   <div class="card kpi"><div class="k-top"><span class="k-lbl">Total Revenue</span></div><div class="k-val">Rs. {{ number_format((float)$stats['total_revenue']) }}</div></div>
   <div class="card kpi"><div class="k-top"><span class="k-lbl">Delivery Sales</span></div><div class="k-val">Rs. {{ number_format((float)$stats['delivery_sales']) }}</div></div>
-  <div class="card kpi"><div class="k-top"><span class="k-lbl">Takeaway Sales</span></div><div class="k-val">Rs. {{ number_format((float)$stats['takeaway_sales']) }}</div></div>
+  <div class="card kpi"><div class="k-top"><span class="k-lbl">Takeaway and pickup</span></div><div class="k-val">Rs. {{ number_format((float)$stats['takeaway_sales']) }}</div><div class="k-sub">Dine-in: Rs. {{ number_format((float)$stats['dine_in_sales']) }}</div></div>
   <div class="card kpi"><div class="k-top"><span class="k-lbl">Total Orders</span></div><div class="k-val">{{ $stats['total_orders'] }}</div><div class="k-sub">{{ $stats['cancelled_orders'] }} cancelled</div></div>
 </div>
 
@@ -30,7 +30,7 @@
             <td>{{ ucfirst(str_replace('_',' ', $o->order_type)) }}</td>
             <td>Rs. {{ number_format((float)$o->total_amount) }}</td>
             <td><span class="badge b-{{ strtolower($o->order_status) }}">{{ ucfirst($o->order_status) }}</span></td>
-            <td class="muted">{{ $o->created_at?->format('d M Y, h:i A') }}</td>
+            <td class="muted">{{ $o->formattedOrderDate() }}</td>
           </tr>
         @empty
           <tr><td colspan="6" class="muted" style="text-align:center;padding:28px">No orders yet for this branch.</td></tr>
@@ -39,4 +39,5 @@
     </table>
   </div>
 </div>
+<div style="margin-top:16px">{{ $recent_orders->links() }}</div>
 @endsection

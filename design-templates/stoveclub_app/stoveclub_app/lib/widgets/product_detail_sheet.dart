@@ -76,6 +76,8 @@ class _ProductDetailSheetState extends State<ProductDetailSheet> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
+    final branch = context.watch<CartProvider>().selectedBranch;
+    final soldOut = branch != null && product.soldOutBranches.contains(branch.id);
     final bottom = MediaQuery.of(context).viewInsets.bottom;
 
     return DraggableScrollableSheet(
@@ -200,7 +202,7 @@ class _ProductDetailSheetState extends State<ProductDetailSheet> {
                             ),
                             Text('$quantity', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                             IconButton(
-                              onPressed: () => setState(() => quantity++),
+                              onPressed: quantity < 50 ? () => setState(() => quantity++) : null,
                               icon: const Icon(Icons.add),
                             ),
                           ],
@@ -209,7 +211,7 @@ class _ProductDetailSheetState extends State<ProductDetailSheet> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: !canAdd
+                          onPressed: !canAdd || soldOut
                               ? null
                               : () {
                                   final addons = product.addons
@@ -233,7 +235,12 @@ class _ProductDetailSheetState extends State<ProductDetailSheet> {
                                     ),
                                   );
                                 },
-                          child: Text('Add • ${AppConfig.currency} ${(unitPrice * quantity).toStringAsFixed(0)}'),
+                          child: Text(
+                            soldOut
+                                ? 'Sold out at ${branch.name}'
+                                : 'Add • ${AppConfig.currency} ${(unitPrice * quantity).toStringAsFixed(0)}',
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                     ],

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../core/config.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/staff_models.dart';
 import '../../providers/staff_auth_provider.dart';
 import '../../services/staff_api_service.dart';
+import '../../widgets/auto_refresh.dart';
 import '../../widgets/staff_common_widgets.dart';
+import '../shared/new_order_screen.dart';
 
 class OrdersTab extends StatefulWidget {
   final String? initialFilter;
@@ -16,398 +19,254 @@ class OrdersTab extends StatefulWidget {
   State<OrdersTab> createState() => _OrdersTabState();
 }
 
-class _OrdersTabState extends State<OrdersTab> {
-  List<StaffOrder> _allOrders = [];
+class _OrdersTabState extends State<OrdersTab> with AutoRefresh {
+  List<StaffOrder> _orders = [];
   bool _loading = true;
   String _search = '';
-  String _filter = 'all';
+  late String _filter = widget.initialFilter ?? 'all';
+  DateTime? _date;
+
+  /// Order being updated, so its buttons cannot be pressed twice.
+  int? _busyId;
 
   @override
   void initState() {
     super.initState();
-    _filter = widget.initialFilter ?? 'all';
     _load();
+    startAutoRefresh();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  @override
+  Future<void> refresh() => _busyId == null ? _load(silent: true) : Future.value();
+
+  Future<void> _load({bool silent = false}) async {
+    final date = _date;
     try {
       final list = await StaffApiService.instance.getOrders(
         status: 'pending,accepted,preparing,ready,dispatched,delivered,served,cancelled',
+        date: date == null ? null : DateFormat('yyyy-MM-dd').format(date),
       );
-      if (mounted) setState(() => _allOrders = list);
+      if (mounted && date == _date) setState(() => _orders = list);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(StaffApiService.instance.extractError(e)), backgroundColor: StaffTheme.danger),
-        );
-      }
+      if (mounted && !silent) showError(context, e);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  List<StaffOrder> get _filtered {
-    return _allOrders.where((o) {
-      final matchesFilter = switch (_filter) {
+  bool _matches(StaffOrder o, String filter) => switch (filter) {
         'pending' => o.status == 'pending',
         'kitchen' => o.status == 'accepted' || o.status == 'preparing' || o.status == 'ready',
         'dispatched' => o.status == 'dispatched',
         'delivered' => o.status == 'delivered' || o.status == 'served',
         'cancelled' => o.status == 'cancelled',
+        'unpaid' => o.status == 'served' && o.paymentStatus == 'unpaid',
         _ => true,
       };
-      if (!matchesFilter) return false;
-      if (_search.trim().isEmpty) return true;
-      final q = _search.trim().toLowerCase();
-      return o.orderId.toLowerCase().contains(q) ||
-          (o.customerName ?? '').toLowerCase().contains(q) ||
-          (o.customerPhone ?? '').toLowerCase().contains(q);
+
+  int _count(String filter) => _orders.where((o) => _matches(o, filter)).length;
+
+  List<StaffOrder> get _shown {
+    final q = _search.trim().toLowerCase();
+    return _orders.where((o) {
+      if (!_matches(o, _filter)) return false;
+      return [o.orderId, o.customerName, o.customerPhone, o.tableName].any((v) => (v ?? '').toLowerCase().contains(q));
     }).toList();
   }
 
-  int _countFor(String key) {
-    return _allOrders.where((o) {
-      return switch (key) {
-        'pending' => o.status == 'pending',
-        'kitchen' => o.status == 'accepted' || o.status == 'preparing' || o.status == 'ready',
-        'dispatched' => o.status == 'dispatched',
-        'delivered' => o.status == 'delivered' || o.status == 'served',
-        'cancelled' => o.status == 'cancelled',
-        _ => true,
-      };
-    }).length;
+  void _setDate(DateTime? date) {
+    setState(() {
+      _date = date;
+      _loading = true;
+    });
+    _load();
   }
 
-  Future<void> _runAction(Future<void> Function() fn, String successMsg) async {
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date ?? now,
+      firstDate: DateTime(now.year - 2),
+      lastDate: now,
+    );
+    if (picked != null && mounted) _setDate(picked);
+  }
+
+  Future<void> _run(StaffOrder order, Future<void> Function() action, String done) async {
+    if (_busyId != null) return;
+    setState(() => _busyId = order.id);
     try {
-      await fn();
+      await action();
       await _load();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(successMsg)));
-      }
+      if (mounted) showMessage(context, done);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(StaffApiService.instance.extractError(e)), backgroundColor: StaffTheme.danger),
-        );
-      }
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
     }
   }
 
-  Future<void> _assignRiderDialog(StaffOrder order) async {
-    try {
-      final riders = await StaffApiService.instance.getRiders(availableOnly: true);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Assign Rider (${order.orderId})'),
-          content: riders.isEmpty
-              ? const Text('No checked-in free riders available right now.')
-              : SizedBox(
-                  width: 320,
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: riders.length,
-                    itemBuilder: (_, i) {
-                      final r = riders[i];
-                      return ListTile(
-                        leading: const Icon(Icons.delivery_dining, color: StaffTheme.deepGreen),
-                        title: Text(r.name),
-                        subtitle: Text(r.phone ?? 'Checked in • Free'),
-                        onTap: () async {
-                          Navigator.pop(ctx);
-                          await _runAction(
-                            () => StaffApiService.instance.assignRider(order.id, r.id),
-                            'Assigned to ${r.name}',
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
-        ),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(StaffApiService.instance.extractError(e)), backgroundColor: StaffTheme.danger),
-        );
-      }
-    }
+  Future<void> _setStatus(StaffOrder o, String status, String done) =>
+      _run(o, () => StaffApiService.instance.updateOrderStatus(o.id, status), done);
+
+  Future<void> _decline(StaffOrder o) async {
+    final yes = await confirmAction(
+      context,
+      title: 'Decline this order?',
+      body: '${orderTitle(o)} (${o.orderId}) will be cancelled. This cannot be undone.',
+      action: 'Decline order',
+    );
+    if (yes && mounted) await _setStatus(o, 'cancelled', 'Order declined');
   }
 
-  Future<void> _openNewWalkInOrder() async {
+  Future<void> _assignRider(StaffOrder order) async {
+    final List<RiderInfo> riders;
     try {
-      final menu = await StaffApiService.instance.getMenu();
-      final products = List<Map<String, dynamic>>.from(menu['products'] as List);
-      final nameCtrl = TextEditingController();
-      final phoneCtrl = TextEditingController();
-      String orderType = 'takeaway';
-      final selectedQty = <int, int>{};
-      if (!mounted) return;
-
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        builder: (ctx) => DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.85,
-          builder: (_, scrollCtrl) => StatefulBuilder(
-            builder: (ctx, setSheetState) => Column(
-              children: [
+      riders = await StaffApiService.instance.getRiders(availableOnly: true);
+    } catch (e) {
+      if (mounted) showError(context, e);
+      return;
+    }
+    if (!mounted) return;
+    final rider = await showModalBottomSheet<RiderInfo>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Who is taking ${order.orderId}?', style: sans(20, weight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              if (riders.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('New Walk-in / Phone Order', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                      ElevatedButton(
-                        onPressed: selectedQty.isEmpty
-                            ? null
-                            : () async {
-                                final items = selectedQty.entries.map((entry) {
-                                  final prod = products.firstWhere((p) => (p['id'] as num).toInt() == entry.key);
-                                  return {
-                                    'product_id': entry.key,
-                                    'name': prod['name'],
-                                    'price': prod['price'],
-                                    'qty': entry.value,
-                                    'variant': null,
-                                    'option': null,
-                                    'addons': '[]',
-                                  };
-                                }).toList();
-                                await StaffApiService.instance.createOrder(
-                                  orderType: orderType,
-                                  customerName: nameCtrl.text.trim().isEmpty ? null : nameCtrl.text.trim(),
-                                  customerPhone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
-                                  items: items,
-                                );
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                await _load();
-                              },
-                        child: const Text('Create Order'),
-                      ),
-                    ],
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'No rider is free right now. A rider has to check in first.',
+                    style: sans(15, color: StaffTheme.textSecondary),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: nameCtrl,
-                          decoration: const InputDecoration(labelText: 'Customer Name (optional)', isDense: true),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: phoneCtrl,
-                          keyboardType: TextInputType.phone,
-                          decoration: const InputDecoration(labelText: 'Phone (optional)', isDense: true),
-                        ),
-                      ),
-                    ],
-                  ),
+              for (final r in riders)
+                InfoRow(
+                  icon: Icons.delivery_dining_rounded,
+                  title: r.name,
+                  subtitle: r.phone ?? 'Free now',
+                  onTap: () => Navigator.pop(ctx, r),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Row(
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Takeaway'),
-                        selected: orderType == 'takeaway',
-                        onSelected: (_) => setSheetState(() => orderType = 'takeaway'),
-                      ),
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        label: const Text('Pickup'),
-                        selected: orderType == 'pickup',
-                        onSelected: (_) => setSheetState(() => orderType = 'pickup'),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    controller: scrollCtrl,
-                    itemCount: products.length,
-                    itemBuilder: (_, i) {
-                      final p = products[i];
-                      final id = (p['id'] as num).toInt();
-                      final qty = selectedQty[id] ?? 0;
-                      return ListTile(
-                        title: Text(p['name'].toString()),
-                        subtitle: Text('${StaffConfig.currency} ${p['price']}'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.remove_circle_outline),
-                              onPressed: qty > 0
-                                  ? () => setSheetState(() {
-                                        if (qty == 1) {
-                                          selectedQty.remove(id);
-                                        } else {
-                                          selectedQty[id] = qty - 1;
-                                        }
-                                      })
-                                  : null,
-                            ),
-                            Text('$qty', style: const TextStyle(fontWeight: FontWeight.w800)),
-                            IconButton(
-                              icon: const Icon(Icons.add_circle_outline),
-                              onPressed: () => setSheetState(() => selectedQty[id] = qty + 1),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
         ),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(StaffApiService.instance.extractError(e))));
-      }
+      ),
+    );
+    if (rider != null && mounted) {
+      await _run(order, () => StaffApiService.instance.assignRider(order.id, rider.id), 'Assigned to ${rider.name}');
     }
+  }
+
+  Future<void> _collect(StaffOrder order) async {
+    final method = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Collect ${money(order.total)}', style: sans(20, weight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              for (final (icon, label, value) in const [
+                (Icons.payments_outlined, 'Cash', 'cash'),
+                (Icons.credit_card_rounded, 'Card', 'card'),
+                (Icons.phone_android_rounded, 'Online transfer', 'online'),
+              ])
+                InfoRow(icon: icon, title: label, onTap: () => Navigator.pop(ctx, value)),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (method != null && mounted) {
+      await _run(order, () => StaffApiService.instance.collectPayment(order.id, method: method), 'Payment collected');
+    }
+  }
+
+  Future<void> _newOrder() async {
+    final placed = await Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => const NewOrderScreen()));
+    if (placed == true && mounted) await _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<StaffAuthProvider>();
-    final orders = _filtered;
-    final chips = [
-      ('all', 'All (${_countFor('all')})'),
-      ('pending', 'Pending (${_countFor('pending')})'),
-      ('kitchen', 'In Kitchen (${_countFor('kitchen')})'),
-      ('dispatched', 'On the Way'),
-      ('delivered', 'Delivered'),
-      ('cancelled', 'Cancelled'),
-    ];
+    final orders = _shown;
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  onChanged: (v) => setState(() => _search = v),
-                  decoration: InputDecoration(
-                    hintText: 'Search Order #, Name, Phone...',
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                    border: OutlineInputBorder(borderRadius: StaffTheme.radius),
+        TabHeader(
+          'Orders',
+          actions: [
+            RoundButton(icon: Icons.calendar_today_rounded, tooltip: 'Pick a date', onPressed: _pickDate),
+            if (auth.hasCap('create_order'))
+              RoundButton(
+                icon: Icons.add_rounded,
+                tooltip: 'New order',
+                background: StaffTheme.gold,
+                onPressed: _newOrder,
+              ),
+          ],
+        ),
+        SearchBox(hint: 'Order number, name or phone', onChanged: (v) => setState(() => _search = v)),
+        FilterPills<String>(
+          items: [
+            ('all', 'All', _count('all')),
+            ('pending', 'New', _count('pending')),
+            ('unpaid', 'Unpaid bills', _count('unpaid')),
+            ('kitchen', 'In kitchen', _count('kitchen')),
+            ('dispatched', 'On the way', _count('dispatched')),
+            ('delivered', 'Delivered', _count('delivered')),
+            ('cancelled', 'Cancelled', _count('cancelled')),
+          ],
+          selected: _filter,
+          onSelected: (v) => setState(() => _filter = v),
+        ),
+        if (_date != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 10, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Orders from ${DateFormat('d MMMM yyyy').format(_date!)}',
+                    style: sans(14, weight: FontWeight.w600),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: StaffTheme.sage,
-                  borderRadius: StaffTheme.radius,
-                  border: Border.all(color: StaffTheme.border),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Today', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    SizedBox(width: 6),
-                    Icon(Icons.calendar_today_outlined, size: 16, color: StaffTheme.ink),
-                  ],
-                ),
-              ),
-            ],
+                TextButton(onPressed: () => _setDate(null), child: const Text('Clear date')),
+              ],
+            ),
           ),
-        ),
-        SizedBox(
-          height: 44,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: chips.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, i) {
-              final (key, label) = chips[i];
-              final selected = _filter == key;
-              return ChoiceChip(
-                label: Text(label),
-                selected: selected,
-                selectedColor: StaffTheme.ink,
-                backgroundColor: StaffTheme.surface,
-                labelStyle: TextStyle(
-                  color: selected ? Colors.white : StaffTheme.ink,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                ),
-                checkmarkColor: StaffTheme.gold,
-                shape: RoundedRectangleBorder(borderRadius: StaffTheme.radius),
-                onSelected: (_) => setState(() => _filter = key),
-              );
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Showing ${orders.length} orders', style: const TextStyle(color: StaffTheme.textSecondary, fontSize: 13)),
-              if (auth.hasCap('create_order'))
-                TextButton.icon(
-                  onPressed: _openNewWalkInOrder,
-                  icon: const Icon(Icons.add_circle_outline, size: 18, color: StaffTheme.deepGreen),
-                  label: const Text('+ New Walk-in / Phone Order', style: TextStyle(color: StaffTheme.deepGreen, fontWeight: FontWeight.w700, fontSize: 13)),
-                ),
-            ],
-          ),
-        ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _load,
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : orders.isEmpty
-                    ? ListView(
-                        children: [
-                          const SizedBox(height: 90),
-                          const Icon(Icons.inbox_outlined, size: 54, color: Colors.black26),
-                          const SizedBox(height: 12),
-                          const Center(child: Text('No live orders found', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-                          const SizedBox(height: 6),
-                          const Center(child: Text('Incoming portal orders will appear here dynamically', style: TextStyle(color: StaffTheme.textSecondary, fontSize: 13))),
-                          const SizedBox(height: 18),
-                          Center(
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: StaffTheme.ink,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: StaffTheme.radius),
-                              ),
-                              onPressed: _load,
-                              icon: const Icon(Icons.refresh, size: 18),
-                              label: const Text('Refresh Orders'),
-                            ),
-                          ),
-                        ],
+                    ? EmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'No orders here',
+                        body: _search.trim().isEmpty
+                            ? 'New orders will show up in this list. Pull down to refresh.'
+                            : 'Check the order number, name or phone.',
+                        action: OutlinedButton(onPressed: _load, child: const Text('Refresh')),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(16),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
                         itemCount: orders.length,
-                        itemBuilder: (_, i) => _buildOrderCard(orders[i], auth),
+                        itemBuilder: (_, i) => _card(orders[i], auth),
                       ),
           ),
         ),
@@ -415,38 +274,44 @@ class _OrdersTabState extends State<OrdersTab> {
     );
   }
 
-  Widget _buildOrderCard(StaffOrder o, StaffAuthProvider auth) {
-    final actions = <Widget>[];
-    if (o.status == 'pending' && (auth.hasCap('accept_orders') || auth.isManager)) {
-      actions.add(ElevatedButton(onPressed: () => _runAction(() => StaffApiService.instance.updateOrderStatus(o.id, 'accepted'), 'Accepted'), child: const Text('Accept')));
-      actions.add(OutlinedButton(onPressed: () => _runAction(() => StaffApiService.instance.updateOrderStatus(o.id, 'cancelled'), 'Cancelled'), child: const Text('Cancel', style: TextStyle(color: StaffTheme.danger))));
-    }
-    if (o.status == 'accepted' && (auth.hasCap('kitchen_queue') || auth.isManager)) {
-      actions.add(ElevatedButton(onPressed: () => _runAction(() => StaffApiService.instance.updateOrderStatus(o.id, 'preparing'), 'Preparing'), child: const Text('Start Preparing')));
-    }
-    if (o.status == 'preparing' && (auth.hasCap('kitchen_queue') || auth.isManager)) {
-      actions.add(ElevatedButton(
-        style: ElevatedButton.styleFrom(backgroundColor: StaffTheme.deepGreen, foregroundColor: Colors.white),
-        onPressed: () => _runAction(() => StaffApiService.instance.updateOrderStatus(o.id, 'ready'), 'Marked Ready'),
-        child: const Text('Mark Ready'),
-      ));
-    }
-    if (o.status == 'ready' && o.orderType == 'delivery' && auth.hasCap('assign_rider')) {
-      actions.add(ElevatedButton.icon(onPressed: () => _assignRiderDialog(o), icon: const Icon(Icons.delivery_dining, size: 18), label: const Text('Assign Rider')));
-    }
-    if (o.status == 'ready' && o.orderType == 'dine_in' && (auth.hasCap('mark_served') || auth.isManager)) {
-      actions.add(ElevatedButton(onPressed: () => _runAction(() => StaffApiService.instance.updateOrderStatus(o.id, 'served'), 'Served'), child: const Text('Mark Served')));
-    }
-    if (o.status == 'dispatched' && (auth.hasCap('mark_delivered') || auth.isManager)) {
-      actions.add(ElevatedButton(
-        style: ElevatedButton.styleFrom(backgroundColor: StaffTheme.deepGreen, foregroundColor: Colors.white),
-        onPressed: () => _runAction(() => StaffApiService.instance.updateOrderStatus(o.id, 'delivered'), 'Delivered'),
-        child: const Text('Mark Delivered'),
-      ));
-    }
-    if (o.paymentStatus != 'paid' && o.status != 'cancelled' && auth.hasCap('collect_payment')) {
-      actions.add(OutlinedButton(onPressed: () => _runAction(() => StaffApiService.instance.collectPayment(o.id), 'Payment collected'), child: const Text('Collect Cash')));
-    }
-    return StaffOrderCard(order: o, actions: actions);
+  Widget _card(StaffOrder o, StaffAuthProvider auth) {
+    final idle = _busyId == null;
+    final green = ElevatedButton.styleFrom(backgroundColor: StaffTheme.pine, foregroundColor: Colors.white);
+    Widget next(String label, VoidCallback onPressed, {bool gold = false}) =>
+        ElevatedButton(style: gold ? null : green, onPressed: idle ? onPressed : null, child: Text(label));
+
+    final kitchen = auth.hasCap('kitchen_queue') || auth.isManager;
+    final actions = <Widget>[
+      if (o.status == 'pending' && (auth.hasCap('accept_orders') || auth.isManager)) ...[
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: StaffTheme.danger),
+          onPressed: idle ? () => _decline(o) : null,
+          child: const Text('Decline'),
+        ),
+        next('Accept', () => _setStatus(o, 'accepted', 'Order accepted'), gold: true),
+      ],
+      if (o.status == 'accepted' && kitchen) next('Start cooking', () => _setStatus(o, 'preparing', 'Cooking started')),
+      if (o.status == 'preparing' && kitchen) next('Mark ready', () => _setStatus(o, 'ready', 'Order is ready')),
+      if (o.status == 'ready' && o.orderType == 'delivery' && auth.hasCap('assign_rider'))
+        next('Assign rider', () => _assignRider(o)),
+      if (o.status == 'ready' && o.orderType == 'dine_in' && (auth.hasCap('mark_served') || auth.isManager))
+        next('Mark served', () => _setStatus(o, 'served', 'Order served')),
+      if (o.status == 'ready' && {'takeaway', 'pickup'}.contains(o.orderType) && (auth.hasCap('accept_orders') || auth.isManager))
+        next('Hand over', () => _setStatus(o, 'delivered', 'Order handed over')),
+      if (o.status == 'dispatched' && (auth.hasCap('mark_delivered') || auth.isManager))
+        next('Mark delivered', () => _setStatus(o, 'delivered', 'Order delivered')),
+    ];
+    final canCollect = o.paymentStatus == 'unpaid' && o.status != 'cancelled' && auth.hasCap('collect_payment');
+
+    return StaffOrderCard(
+      order: o,
+      actions: actions,
+      footer: canCollect
+          ? OutlinedButton(
+              onPressed: idle ? () => _collect(o) : null,
+              child: const Text('Collect payment'),
+            )
+          : null,
+    );
   }
 }

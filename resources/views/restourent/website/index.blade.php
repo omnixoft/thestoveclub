@@ -12,7 +12,7 @@
   <img class="hero-art" src="{{ asset('website-assets/assets/home/images/hero-art.webp') }}" alt="" aria-hidden="true">
   <div class="wrap" style="padding-top:calc(var(--header-h) + 70px)">
     <h1>Karachi&rsquo;s late-night kitchen.</h1>
-    <p class="intro">Karahis bubbling on the stove, skewers over open coals and mandi served the way it should be — in the heart of Gulshan-e-Iqbal, every night from 7 PM to 2 AM.</p>
+    <p class="intro">Karahis bubbling on the stove, skewers over open coals and mandi served the way it should be — in the heart of Gulshan-e-Iqbal, open {{ $branches->first()?->formattedHours() }}.</p>
     <form class="searchbar" id="searchForm" role="search" action="{{ route('restaurant.menu') }}" method="GET">
       <span class="s-icon"><svg><use href="#i-cutlery"/></svg></span>
       <input type="search" id="searchInput" name="q" placeholder="Search the menu&hellip;" aria-label="Search the menu">
@@ -29,7 +29,7 @@
     @foreach($Category->take(7) as $cat)
       <span>{{ $cat->name }} <i>✦</i></span>
     @endforeach
-    <span>Open 7 PM – 2 AM <i>✦</i></span>
+    <span>Open {{ $branches->first()?->formattedHours() }} <i>✦</i></span>
   </div>
 </div>
 
@@ -66,7 +66,7 @@
           </div>
           <h3>{{ $dish->name }}</h3>
           <p class="desc">{{ \Illuminate\Support\Str::limit($dish->description ?? 'Cooked fresh to order on the stove.', 90) }}</p>
-          <div class="price">Rs. {{ number_format((float)$dish->price) }}</div>
+          <div class="price">{{ $dish->variants ? 'from ' : '' }}Rs. {{ number_format($dish->startingPrice()) }}</div>
           <button type="button" class="add-btn" onclick="openProductModalById({{ $dish->id }})">Add to Cart</button>
         </article>
       @endforeach
@@ -79,7 +79,7 @@
   <div class="offer">
     <div>
       <p class="o-title">Late-night cravings? Explore the full <em>Stove Club</em> menu.</p>
-      <p>Fresh karahis, charcoal BBQ, mandi platters and rolls — delivered hot until 2 AM.</p>
+      <p>Fresh karahis, charcoal BBQ, mandi platters and rolls — delivered hot.</p>
     </div>
     <a class="btn-outline" href="{{ route('restaurant.menu') }}">See the Menu</a>
   </div>
@@ -104,7 +104,7 @@
         </div>
         <h3>{{ $bigDish->name }}</h3>
         <p class="desc">{{ \Illuminate\Support\Str::limit($bigDish->description ?? 'Prepared fresh to order over live flame.', 130) }}</p>
-        <div class="price">Rs. {{ number_format((float)$bigDish->price) }}</div>
+        <div class="price">{{ $bigDish->variants ? 'from ' : '' }}Rs. {{ number_format($bigDish->startingPrice()) }}</div>
         <button type="button" class="add-btn" onclick="openProductModalById({{ $bigDish->id }})">Add to Cart</button>
       </article>
 
@@ -122,7 +122,7 @@
             </div>
             <h3>{{ $dish->name }}</h3>
             <p class="desc">{{ \Illuminate\Support\Str::limit($dish->description ?? 'Fresh from our kitchen.', 80) }}</p>
-            <div class="price">Rs. {{ number_format((float)$dish->price) }}</div>
+            <div class="price">{{ $dish->variants ? 'from ' : '' }}Rs. {{ number_format($dish->startingPrice()) }}</div>
             <button type="button" class="add-btn" onclick="openProductModalById({{ $dish->id }})">Add to Cart</button>
           </article>
         @endforeach

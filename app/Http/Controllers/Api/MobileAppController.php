@@ -15,12 +15,12 @@ use App\Models\Restaurant;
 use App\Models\RestaurantArea;
 use App\Models\RestaurantBanner;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class MobileAppController extends Controller
 {
@@ -41,11 +41,11 @@ class MobileAppController extends Controller
             return $this->fail('Restaurant not found', 404);
         }
 
-        $products = Product::with(['addons:id,product_id,name,price'])
-            ->select('id', 'restaurant_id', 'category_id', 'subcategory_id', 'name', 'price', 'description', 'image', 'variants', 'options', 'is_available', 'veg_nonveg')
+        $products = Product::with(['addons:id,product_id,name,price', 'subcategory:id,name', 'soldOutBranches:id'])
+            ->select('id', 'restaurant_id', 'category_id', 'subcategory_id', 'name', 'price', 'description', 'image', 'variants', 'options', 'is_available', 'veg_nonveg', 'sort_order')
             ->where('restaurant_id', $restaurant->id)
             ->availableForSale()
-            ->orderBy('name')
+            ->inMenuOrder()
             ->get();
 
         $categories = Category::select('id', 'restaurant_id', 'name', 'image', 'sort_order', 'status')
@@ -70,7 +70,7 @@ class MobileAppController extends Controller
 
         $popularProducts = $popularIds->isEmpty()
             ? collect()
-            : Product::with(['addons:id,product_id,name,price'])
+            : Product::with(['addons:id,product_id,name,price', 'subcategory:id,name', 'soldOutBranches:id'])
                 ->whereIn('id', $popularIds)
                 ->where('restaurant_id', $restaurant->id)
                 ->availableForSale()
@@ -85,7 +85,7 @@ class MobileAppController extends Controller
                 'title' => '',
                 'image' => $this->imageUrl('restaurant/banners/'.$b->image),
             ])->values(),
-            'categories' => $categories->map(fn ($c) => [
+            'categories' => $categories->whereIn('id', $products->pluck('category_id'))->map(fn ($c) => [
                 'id' => (int) $c->id,
                 'name' => $c->name,
                 'image' => $c->image ? $this->imageUrl('restaurant/categories/'.$c->image) : null,
@@ -112,7 +112,7 @@ class MobileAppController extends Controller
             return $this->fail('Restaurant not found', 404);
         }
 
-        $query = Product::with(['addons:id,product_id,name,price'])
+        $query = Product::with(['addons:id,product_id,name,price', 'subcategory:id,name', 'soldOutBranches:id'])
             ->where('restaurant_id', $restaurant->id)
             ->availableForSale();
 
@@ -124,17 +124,16 @@ class MobileAppController extends Controller
             $query->where('name', 'like', '%'.$request->search.'%');
         }
 
-        $products = $query->orderBy('name')->get();
+        $products = $query->inMenuOrder()->get();
 
         return $this->ok($products->map(fn ($p) => $this->formatProduct($p))->values());
     }
 
     public function product(int $id): JsonResponse
     {
-        $product = Product::with(['addons:id,product_id,name,price'])
-            ->where('id', $id)
-            ->where('is_available', 1)
-            ->first();
+        $product = Product::with(['addons:id,product_id,name,price', 'subcategory:id,name', 'soldOutBranches:id'])
+            ->availableForSale()
+            ->find($id);
 
         if (! $product) {
             return $this->fail('Product not found', 404);
@@ -217,60 +216,15 @@ class MobileAppController extends Controller
     public function placeOrder(Request $request, OrderController $orderController): JsonResponse
     {
         try {
-            $restaurant = $this->activeRestaurant();
-            if ($restaurant) {
-                $timing = $this->validateRestaurantTiming($restaurant);
-                if ($timing !== null) {
-                    return response()->json([
-                        'success' => false,
-                        'status' => 'time_error',
-                        'message' => $timing,
-                    ], 422);
-                }
-            }
-
-            $items = $request->input('items', []);
-            if (is_array($items)) {
-                foreach ($items as $i => $item) {
-                    if (! is_array($item)) {
-                        continue;
-                    }
-                    foreach (['variant', 'option', 'addons'] as $field) {
-                        if (isset($item[$field]) && is_array($item[$field])) {
-                            $items[$i][$field] = json_encode($item[$field]);
-                        }
-                    }
-                    if (isset($item['price'])) {
-                        $items[$i]['price'] = (float) $item['price'];
-                    }
-                    if (isset($item['qty'])) {
-                        $items[$i]['qty'] = (int) $item['qty'];
-                    }
-                }
-                $request->merge(['items' => $items]);
-            }
-
             $request->merge([
                 'payment_method' => $request->input('payment_method', 'cod') === 'stripe' ? 'stripe' : 'cod',
                 'order_type' => $request->input('order_type', 'delivery'),
                 'order_source' => 'mobile',
             ]);
 
-            $response = $orderController->store($request);
-
-            if ($response->getStatusCode() >= 400) {
-                $payload = $response->getData(true);
-
-                return response()->json([
-                    'success' => false,
-                    'message' => $payload['message'] ?? $payload['error'] ?? 'Order failed',
-                    'errors' => $payload['errors'] ?? null,
-                ], $response->getStatusCode());
-            }
-
-            $payload = $response->getData(true);
-
-            return response()->json(array_merge(['success' => true], $payload));
+            return response()->json(['success' => true, ...$orderController->store($request)->getData(true)]);
+        } catch (HttpException $e) {
+            return $this->fail($e->getMessage(), $e->getStatusCode());
         } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
@@ -304,61 +258,6 @@ class MobileAppController extends Controller
         } catch (\Throwable $e) {
             return $this->ok([]);
         }
-    }
-
-    public function ordersByPhone(Request $request): JsonResponse
-    {
-        $phone = trim((string) $request->query('phone', ''));
-        if ($phone === '') {
-            return $this->fail('Phone is required', 422);
-        }
-
-        $normalized = $this->normalizePhone($phone);
-        if (strlen($normalized) < 10) {
-            return $this->fail('Enter a valid phone number', 422);
-        }
-        $restaurant = $this->activeRestaurant();
-
-        $query = Order::query()->latest();
-        if ($restaurant) {
-            $query->where('restaurant_id', $restaurant->id);
-        }
-
-        // Candidate rows by last digits, then exact normalized comparison.
-        $query->where('delivery_phone', 'like', '%'.substr($normalized, -10).'%');
-
-        $orders = $query->limit(100)->get([
-            'unique_order_id',
-            'order_status',
-            'payment_status',
-            'order_type',
-            'subtotal',
-            'delivery_charges',
-            'total_amount',
-            'delivery_name',
-            'delivery_phone',
-            'full_address',
-            'created_at',
-        ]);
-
-        $orders = $orders
-            ->filter(fn ($order) => $this->normalizePhone($order->delivery_phone) === $normalized)
-            ->take(40)
-            ->values();
-
-        return $this->ok($orders->map(fn ($order) => [
-            'order_id' => $order->unique_order_id,
-            'status' => $order->order_status,
-            'payment_status' => $order->payment_status,
-            'order_type' => $order->order_type,
-            'subtotal' => (float) $order->subtotal,
-            'delivery_charges' => (float) $order->delivery_charges,
-            'total' => (float) $order->total_amount,
-            'customer_name' => $order->delivery_name,
-            'customer_phone' => $order->delivery_phone,
-            'address' => $order->full_address,
-            'created_at' => optional($order->created_at)?->timezone('Asia/Karachi')->format('d M Y, h:i A'),
-        ])->values());
     }
 
     public function trackOrder(Request $request, string $orderId): JsonResponse
@@ -460,10 +359,14 @@ class MobileAppController extends Controller
 
     private function formatRestaurant(Restaurant $restaurant): array
     {
-        $open = $restaurant->opening_time;
-        $close = $restaurant->closing_time;
+        // Hours are set per branch; show those of a branch that is open now, else of the first one.
+        $branches = Branch::where('restaurant_id', $restaurant->id)->orderBy('id')->get();
+        $branch = $branches->first(fn (Branch $b) => $b->isCurrentlyOpen()) ?? $branches->first();
+        $open = $branch?->opening_time;
+        $close = $branch?->closing_time;
         $openLabel = $open ? date('h:i A', strtotime($open)) : null;
         $closeLabel = $close ? date('h:i A', strtotime($close)) : null;
+        $closed = $restaurant->closedMessage() ?? $branch?->closedMessage();
 
         return [
             'id' => $restaurant->id,
@@ -473,7 +376,7 @@ class MobileAppController extends Controller
             'email' => $restaurant->email ?? '',
             'address' => $restaurant->address ?? '',
             'currency' => 'PKR',
-            'is_closed' => (int) ($restaurant->is_closed ?? 0) === 1,
+            'is_closed' => $restaurant->closedMessage() !== null,
             'opening_time' => $open,
             'closing_time' => $close,
             'opening_label' => $openLabel,
@@ -481,60 +384,9 @@ class MobileAppController extends Controller
             'hours_label' => ($openLabel && $closeLabel) ? ($openLabel.' - '.$closeLabel) : null,
             'off_until' => $restaurant->off_until,
             'closed_from' => $restaurant->closed_from,
-            'is_accepting_orders' => $this->validateRestaurantTiming($restaurant) === null,
+            'is_accepting_orders' => $branch && $closed === null,
+            'closed_message' => $closed,
         ];
-    }
-
-    /** @return string|null error message when closed */
-    private function validateRestaurantTiming(Restaurant $restaurant): ?string
-    {
-        if ((int) ($restaurant->is_closed ?? 0) === 1) {
-            return 'Restaurant is temporarily closed. Please try again later.';
-        }
-
-        if (! empty($restaurant->off_until)) {
-            try {
-                $until = Carbon::parse($restaurant->off_until)->startOfDay();
-                if (Carbon::now('Asia/Karachi')->startOfDay()->lte($until)) {
-                    return 'Restaurant is temporarily closed until '.$until->format('d M Y').'.';
-                }
-            } catch (\Throwable $e) {
-                // ignore parse errors
-            }
-        }
-
-        date_default_timezone_set('Asia/Karachi');
-        $currentTime = date('H:i:s');
-        $openTime = $restaurant->opening_time;
-        $closeTime = $restaurant->closing_time;
-
-        if (is_null($openTime) || is_null($closeTime) || $openTime === '' || $closeTime === '') {
-            return null;
-        }
-
-        // Normalize HH:MM → HH:MM:SS
-        if (strlen($openTime) === 5) {
-            $openTime .= ':00';
-        }
-        if (strlen($closeTime) === 5) {
-            $closeTime .= ':00';
-        }
-
-        $canOrder = false;
-        if ($openTime < $closeTime) {
-            $canOrder = ($currentTime >= $openTime && $currentTime <= $closeTime);
-        } else {
-            $canOrder = ($currentTime >= $openTime || $currentTime <= $closeTime);
-        }
-
-        if (! $canOrder) {
-            $open = date('h:i A', strtotime($openTime));
-            $close = date('h:i A', strtotime($closeTime));
-
-            return "Orders are only available between $open and $close.";
-        }
-
-        return null;
     }
 
     private function formatProduct(Product $product): array
@@ -550,6 +402,9 @@ class MobileAppController extends Controller
             'restaurant_id' => $product->restaurant_id,
             'category_id' => (int) $product->category_id,
             'subcategory_id' => $product->subcategory_id ? (int) $product->subcategory_id : null,
+            'subcategory' => $product->subcategory?->name,
+            'starting_price' => $product->startingPrice(),
+            'sold_out_branches' => $product->soldOutBranches->pluck('id'),
             'veg_nonveg' => $product->veg_nonveg ?? null,
             'is_available' => (bool) $product->is_available,
             'variants' => $this->normalizeVariants($product->variants),

@@ -1,63 +1,69 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
-import '../../core/config.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/staff_models.dart';
 import '../../providers/staff_auth_provider.dart';
 import '../../services/staff_api_service.dart';
+import '../../widgets/burner.dart';
+import '../../widgets/auto_refresh.dart';
 import '../../widgets/staff_common_widgets.dart';
 import '../shared/attendance_screen.dart';
 import '../shared/inventory_screen.dart';
+import '../shared/new_order_screen.dart';
 import '../waiter/waiter_panel.dart';
 
 class DashboardTab extends StatefulWidget {
   final void Function(int tabIndex) onNavigateTab;
   final void Function([String? filter]) onNavigateOrders;
 
-  const DashboardTab({
-    super.key,
-    required this.onNavigateTab,
-    required this.onNavigateOrders,
-  });
+  const DashboardTab({super.key, required this.onNavigateTab, required this.onNavigateOrders});
 
   @override
   State<DashboardTab> createState() => _DashboardTabState();
 }
 
-class _DashboardTabState extends State<DashboardTab> {
+class _DashboardTabState extends State<DashboardTab> with AutoRefresh {
   Map<String, dynamic>? _dashboard;
-  List<StaffOrder> _recentOrders = [];
+  List<StaffOrder> _latest = [];
   bool _loading = true;
   bool _accepting = true;
 
   @override
   void initState() {
     super.initState();
+    _accepting = !(context.read<StaffAuthProvider>().user?.isClosed ?? false);
     _load();
+    startAutoRefresh();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  @override
+  Future<void> refresh() => _load(silent: true);
+
+  Future<void> _load({bool silent = false}) async {
     try {
-      final results = await Future.wait([
+      final (dashboard, orders) = await (
         StaffApiService.instance.getDashboard(),
         StaffApiService.instance.getOrders(),
-      ]);
-      if (mounted) {
-        final dash = results[0] as Map<String, dynamic>;
-        setState(() {
-          _dashboard = dash;
-          _accepting = dash['is_accepting_orders'] != false;
-          _recentOrders = (results[1] as List<StaffOrder>).take(5).toList();
-        });
+      ).wait;
+      if (!mounted) return;
+      final waiting = dashboard['pending'] as num? ?? 0;
+      if (silent && waiting > (_dashboard?['pending'] as num? ?? 0)) {
+        SystemSound.play(SystemSoundType.alert);
+        HapticFeedback.vibrate();
+        showMessage(context, 'New order received');
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(StaffApiService.instance.extractError(e)), backgroundColor: StaffTheme.danger),
-        );
-      }
+      orders.sort((a, b) => b.id.compareTo(a.id));
+      setState(() {
+        _dashboard = dashboard;
+        _accepting = dashboard['is_accepting_orders'] != false;
+        _latest = orders.take(5).toList();
+      });
+    } on ParallelWaitError<dynamic, (AsyncError?, AsyncError?)> catch (e) {
+      if (mounted && !silent) showError(context, (e.errors.$1 ?? e.errors.$2)!.error);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -66,22 +72,16 @@ class _DashboardTabState extends State<DashboardTab> {
   Future<void> _toggleAccepting(bool value) async {
     final auth = context.read<StaffAuthProvider>();
     if (!auth.hasCap('toggle_branch')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Only managers can change store status')),
-      );
+      showMessage(context, 'Only managers can open or close the store');
       return;
     }
     setState(() => _accepting = value);
     try {
-      await StaffApiService.instance.toggleBranchAvailability(!value);
-      await auth.loadSession();
+      await auth.setAcceptingOrders(value);
     } catch (e) {
-      if (mounted) {
-        setState(() => _accepting = !value);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(StaffApiService.instance.extractError(e))),
-        );
-      }
+      if (!mounted) return;
+      setState(() => _accepting = !value);
+      showError(context, e);
     }
   }
 
@@ -89,292 +89,313 @@ class _DashboardTabState extends State<DashboardTab> {
     try {
       var perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return;
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        if (mounted) showMessage(context, 'Allow location for this app in your phone settings');
+        return;
+      }
       final pos = await Geolocator.getCurrentPosition();
       await StaffApiService.instance.updateRiderLocation(pos.latitude, pos.longitude, isOnline: true);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Rider GPS updated')));
-      }
+      if (mounted) showMessage(context, 'Location shared');
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(StaffApiService.instance.extractError(e))));
-      }
+      if (mounted) showError(context, e);
     }
   }
+
+  Future<void> _push(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) _load();
+  }
+
+  int _count(String key) => (_dashboard?[key] as num?)?.toInt() ?? 0;
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<StaffAuthProvider>();
-    final user = auth.user;
-    final revenue = (_dashboard?['sales_today'] as num?)?.toDouble() ?? 0;
-    final ordersToday = (_dashboard?['orders_today'] as num?)?.toInt() ?? 0;
-    final pending = (_dashboard?['pending'] as num?)?.toInt() ?? 0;
-    final inKitchen = (_dashboard?['in_kitchen'] as num?)?.toInt() ?? 0;
-    final onWay = (_dashboard?['dispatched'] as num?)?.toInt() ?? 0;
-    final delivered = (_dashboard?['delivered_today'] as num?)?.toInt() ?? 0;
-    final hours = (_dashboard?['operating_hours'] ?? user?.operatingHours ?? 'Hours not set').toString();
 
     return RefreshIndicator(
       onRefresh: _load,
-      child: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
+      edgeOffset: MediaQuery.paddingOf(context).top,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: [
+          _header(auth),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                BrandBanner(
-                  title: user?.branchName ?? user?.restaurantName ?? 'The Stove Club',
-                  subtitle: hours,
-                  trailing: Column(
+                _acceptingRow(auth),
+                const SizedBox(height: 14),
+                _quickActions(auth),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text('Latest orders', style: Theme.of(context).textTheme.titleLarge),
+                      ),
+                    ),
+                    TextButton(onPressed: () => widget.onNavigateOrders('all'), child: const Text('See all')),
+                  ],
+                ),
+                if (_loading)
+                  const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+                else if (_latest.isEmpty)
+                  Panel(
+                    child: Text(
+                      'No orders yet. New orders will show up here.',
+                      style: sans(15, color: StaffTheme.textSecondary),
+                    ),
+                  )
+                else
+                  PanelRows(children: [for (final o in _latest) _orderRow(o)]),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(StaffAuthProvider auth) {
+    final user = auth.user;
+    final revenue = _dashboard?['revenue_today'] as num?;
+    final orders = _count('orders_today');
+    final quiet = sans(13, color: StaffTheme.mint);
+    final big = sans(36, weight: FontWeight.w800, color: Colors.white, spacing: -1, height: 1.15);
+    BurnerHeat heat(int count, [BurnerHeat on = BurnerHeat.lit]) => count > 0 ? on : BurnerHeat.off;
+    final pending = _count('pending');
+    final kitchen = _count('in_kitchen') + _count('ready');
+    final onTheWay = _count('dispatched');
+
+    return Material(
+      color: StaffTheme.pine,
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(18, MediaQuery.paddingOf(context).top + 10, 18, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                ClipOval(child: Image.asset('assets/logo.jpg', width: 46, height: 46)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Switch(
-                        value: _accepting,
-                        activeThumbColor: Colors.white,
-                        activeTrackColor: StaffTheme.gold,
-                        onChanged: _toggleAccepting,
+                      Text(
+                        user?.branchName ?? user?.restaurantName ?? 'The Stove Club',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sans(17, weight: FontWeight.w700, color: Colors.white),
                       ),
                       Text(
-                        _accepting ? 'ACCEPTING' : 'CLOSED',
-                        style: TextStyle(
-                          color: _accepting ? StaffTheme.gold : Colors.redAccent,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1,
-                        ),
+                        '${user?.name ?? 'Staff'}, ${roleName(auth.role)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: quiet,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                const SectionTitle("Today's Business Overview"),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _bigStatCard(
-                        title: "Today's Revenue",
-                        value: '${StaffConfig.currency} ${revenue.toStringAsFixed(0)}',
-                        subtitle: 'View full reports →',
-                        icon: Icons.payments_outlined,
-                        iconBg: StaffTheme.deepGreen.withValues(alpha: 0.12),
-                        iconColor: StaffTheme.deepGreen,
-                        onTap: () => widget.onNavigateTab(2),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _bigStatCard(
-                        title: "Today's Orders",
-                        value: '$ordersToday',
-                        subtitle: 'Total received',
-                        icon: Icons.shopping_bag_outlined,
-                        iconBg: StaffTheme.gold.withValues(alpha: 0.16),
-                        iconColor: StaffTheme.gold,
-                        onTap: () => widget.onNavigateOrders('all'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _miniStatusCard(
-                        count: pending,
-                        label: 'Pending\nOrders',
-                        icon: Icons.assignment_late_outlined,
-                        iconBg: StaffTheme.warning.withValues(alpha: 0.12),
-                        iconColor: StaffTheme.warning,
-                        onTap: () => widget.onNavigateOrders('pending'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _miniStatusCard(
-                        count: inKitchen,
-                        label: 'In Kitchen',
-                        icon: Icons.soup_kitchen_outlined,
-                        iconBg: StaffTheme.gold.withValues(alpha: 0.16),
-                        iconColor: StaffTheme.gold,
-                        onTap: () => widget.onNavigateOrders('kitchen'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _miniStatusCard(
-                        count: onWay,
-                        label: 'On the Way',
-                        icon: Icons.delivery_dining_outlined,
-                        iconBg: StaffTheme.sage,
-                        iconColor: StaffTheme.deepGreen,
-                        onTap: () => widget.onNavigateOrders('dispatched'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _miniStatusCard(
-                        count: delivered,
-                        label: 'Delivered',
-                        icon: Icons.check_circle_outline,
-                        iconBg: StaffTheme.sage,
-                        iconColor: StaffTheme.deepGreen,
-                        onTap: () => widget.onNavigateOrders('delivered'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                // Role quick actions (Attendance, Inventory, Tables, Rider GPS)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ActionChip(
-                      avatar: const Icon(Icons.fingerprint, size: 18, color: StaffTheme.ink),
-                      label: const Text('Attendance Check-In'),
-                      backgroundColor: StaffTheme.surface,
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Attendance')), body: const AttendanceScreen())),
-                      ),
-                    ),
-                    if (auth.hasCap('view_inventory'))
-                      ActionChip(
-                        avatar: const Icon(Icons.inventory_2_outlined, size: 18, color: StaffTheme.ink),
-                        label: const Text('Inventory & Stock'),
-                        backgroundColor: StaffTheme.surface,
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Inventory')), body: const InventoryScreen())),
-                        ),
-                      ),
-                    if (auth.hasCap('manage_tables'))
-                      ActionChip(
-                        avatar: const Icon(Icons.table_restaurant_outlined, size: 18, color: StaffTheme.ink),
-                        label: const Text('Tables'),
-                        backgroundColor: StaffTheme.surface,
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Tables')), body: const WaiterPanel())),
-                        ),
-                      ),
-                    if (auth.role == 'rider')
-                      ActionChip(
-                        avatar: const Icon(Icons.my_location, size: 18, color: StaffTheme.deepGreen),
-                        label: const Text('Update GPS'),
-                        backgroundColor: StaffTheme.surface,
-                        onPressed: _shareRiderGps,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Expanded(child: SectionTitle('Recent Incoming Orders')),
-                    TextButton(
-                      onPressed: () => widget.onNavigateOrders('all'),
-                      child: const Text('View All Orders', style: TextStyle(color: StaffTheme.deepGreen, fontWeight: FontWeight.w700)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (_recentOrders.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Center(
-                      child: Text('No orders found today', style: TextStyle(color: StaffTheme.textSecondary, fontSize: 14)),
-                    ),
-                  )
-                else
-                  ..._recentOrders.map((o) => StaffOrderCard(order: o)),
+                const NotificationBellAction(),
               ],
             ),
-    );
-  }
-
-  Widget _bigStatCard({
-    required String title,
-    required String value,
-    required String subtitle,
-    required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: StaffTheme.radius,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: StaffTheme.surface,
-          borderRadius: StaffTheme.radius,
-          border: Border.all(color: StaffTheme.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(child: Text(title, style: const TextStyle(fontSize: 12, color: StaffTheme.textSecondary))),
-                Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(color: iconBg, borderRadius: StaffTheme.radius),
-                  child: Icon(icon, size: 18, color: iconColor),
+            const SizedBox(height: 18),
+            if (auth.hasCap('view_sales'))
+              InkWell(
+                onTap: () => widget.onNavigateTab(2),
+                borderRadius: StaffTheme.controlRadius,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text("Today's revenue", style: quiet),
+                            FittedBox(fit: BoxFit.scaleDown, child: Text(money(revenue ?? 0), style: big)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text('$orders', style: sans(26, weight: FontWeight.w800, color: Colors.white, height: 1.15)),
+                          Text(orders == 1 ? 'order' : 'orders', style: quiet),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [Text("Today's orders", style: quiet), Text('$orders', style: big)],
+                ),
+              ),
+            const SizedBox(height: 14),
+            Material(
+              color: StaffTheme.pineDark,
+              borderRadius: BorderRadius.circular(24),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 12, 6, 12),
+                child: Row(
+                  children: [
+                    for (final (count, label, state, filter) in [
+                      (pending, 'New', heat(pending, BurnerHeat.hot), 'pending'),
+                      (kitchen, 'In kitchen', heat(kitchen), 'kitchen'),
+                      (onTheWay, 'On the way', heat(onTheWay), 'dispatched'),
+                      (_count('delivered_today'), 'Delivered', BurnerHeat.off, 'delivered'),
+                    ])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Burner(
+                            count: count,
+                            label: label,
+                            heat: state,
+                            onTap: () => widget.onNavigateOrders(filter),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 10),
-            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: StaffTheme.ink)),
-            const SizedBox(height: 6),
-            Text(subtitle, style: const TextStyle(fontSize: 11, color: StaffTheme.textSecondary)),
           ],
         ),
       ),
     );
   }
 
-  Widget _miniStatusCard({
-    required int count,
-    required String label,
-    required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: StaffTheme.radius,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          color: StaffTheme.surface,
-          borderRadius: StaffTheme.radius,
-          border: Border.all(color: StaffTheme.border),
-        ),
+  Widget _acceptingRow(StaffAuthProvider auth) {
+    final hours = friendlyHours((_dashboard?['operating_hours'] ?? auth.user?.operatingHours)?.toString());
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: MergeSemantics(
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: iconBg, borderRadius: StaffTheme.radius),
-              child: Icon(icon, size: 22, color: iconColor),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('$count', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: StaffTheme.ink)),
-                  Text(label, style: const TextStyle(fontSize: 12, color: StaffTheme.textSecondary, height: 1.2)),
+                  Text(
+                    _accepting ? 'Accepting orders' : 'Closed for orders',
+                    style: sans(16, weight: FontWeight.w700, color: _accepting ? StaffTheme.ink : StaffTheme.danger),
+                  ),
+                  Text(hours, style: sans(13, color: StaffTheme.textSecondary)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: StaffTheme.textSecondary, size: 18),
+            Switch(value: _accepting, onChanged: _toggleAccepting),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _quickActions(StaffAuthProvider auth) {
+    final actions = [
+      (Icons.fingerprint_rounded, 'Check in', () => _push(const AttendanceScreen())),
+      if (auth.hasCap('create_order')) (Icons.add_rounded, 'New order', () => _push(const NewOrderScreen())),
+      if (auth.hasCap('manage_tables')) (Icons.table_restaurant_outlined, 'Tables', () => _push(const WaiterPanel())),
+      if (auth.hasCap('view_inventory')) (Icons.inventory_2_outlined, 'Stock', () => _push(const InventoryScreen())),
+      if (auth.role == 'rider') (Icons.my_location_rounded, 'Share location', _shareRiderGps),
+    ];
+    return Row(
+      children: [
+        for (final (i, (icon, label, onTap)) in actions.indexed)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
+              child: Material(
+                color: StaffTheme.surface,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 15, 4, 12),
+                    child: Column(
+                      children: [
+                        Icon(icon, color: StaffTheme.deepGreen, size: 25),
+                        const SizedBox(height: 7),
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: sans(13, weight: FontWeight.w600))),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _orderRow(StaffOrder o) {
+    final items = o.items.fold<int>(0, (sum, i) => sum + i.quantity);
+    final finished = const {'delivered', 'served', 'cancelled'}.contains(o.status);
+    return InkWell(
+      onTap: () => widget.onNavigateOrders(switch (o.status) {
+        'accepted' || 'preparing' || 'ready' => 'kitchen',
+        'served' => 'delivered',
+        final s => s,
+      }),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 66,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: finished
+                    ? Icon(
+                        o.status == 'cancelled' ? Icons.cancel_outlined : Icons.check_circle_outline_rounded,
+                        color: StaffTheme.statusColor(o.status),
+                      )
+                    : AgeBadge(o),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    orderTitle(o),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: sans(15, weight: FontWeight.w700),
+                  ),
+                  Text(
+                    '${sentence(o.orderType)}, $items ${items == 1 ? 'item' : 'items'}',
+                    style: sans(13, color: StaffTheme.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(money(o.total), style: sans(15, weight: FontWeight.w700)),
+                Text(
+                  orderStatusName(o.status),
+                  style: sans(13, weight: FontWeight.w600, color: StaffTheme.statusColor(o.status)),
+                ),
+              ],
+            ),
           ],
         ),
       ),

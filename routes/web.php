@@ -52,31 +52,37 @@ Route::middleware($counter)->group(function () {
     Route::post('orders/pos/store', [OrderController::class, 'storePOSOrder'])->name('orders.pos.store');
     Route::redirect('/orders/create', '/orders/pos')->name('order.create');
     Route::get('/orders/{id}/print-data', [OrderController::class, 'getPrintData'])->name('orders.print-data');
-    Route::get('/orders/{id}/details', [OrderController::class, 'getOrderDetails']);
+    Route::get('/orders/{id}/details', [OrderController::class, 'getPrintData']);
     Route::post('/orders/update-status/{id}', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
     Route::post('/assign-rider', [OrderController::class, 'assignRider']);
+    Route::post('/orders/{id}/collect-payment', [OrderController::class, 'collectPayment']);
+    Route::post('/orders/{id}/refund', [OrderController::class, 'refund']);
     Route::get('/api/restaurant/check-new-orders', [RestaurantController::class, 'checkNewOrders'])->name('restaurant.check-new-orders');
 });
 
 Route::middleware($managers)->group(function () {
-    Route::get('/integrations', function () {
-        return view('restourent.integration.index');
-    })->name('view.integrations');
-    Route::post('/update-integrations', [RestaurantController::class, 'updateIntegrations'])->name('update.integrations');
+    // Payment keys, theme and the whole-store switch belong to the owner.
+    Route::middleware('role:super-admin|Restaurant')->group(function () {
+        Route::view('/integrations', 'restourent.integration.index')->name('view.integrations');
+        Route::post('/update-integrations', [RestaurantController::class, 'updateIntegrations'])->name('update.integrations');
+        Route::post('/restaurant/availability', [RestaurantDashboardController::class, 'updateAvailability'])->name('restaurant.availability');
+        Route::get('/theme-settings', [RestaurantDashboardController::class, 'themeSettings'])->name('theme.settings');
+        Route::post('/theme-settings', [RestaurantDashboardController::class, 'saveThemeSettings'])->name('theme.settings.save');
+    });
 
     Route::get('/Product', [ProductController::class, 'index'])->name('Product.home');
     Route::get('/Product/create', [ProductController::class, 'create'])->name('Product.create');
-    Route::get('/Product/delete/{id}', [ProductController::class, 'delete'])->name('delete.Product');
+    Route::delete('/Product/delete/{id}', [ProductController::class, 'delete'])->name('delete.Product');
     Route::post('/Product/store', [ProductController::class, 'store'])->name('store.Product');
     Route::get('/restaurant/product/{id}/edit', [ProductController::class, 'edit'])->name('edit.Product');
 
     Route::get('/Categories', [CategoryController::class, 'index'])->name('Category.home');
-    Route::get('/Category/delete/{id}', [CategoryController::class, 'delete'])->name('delete.Category');
+    Route::delete('/Category/delete/{id}', [CategoryController::class, 'delete'])->name('delete.Category');
     Route::post('/Category/store', [CategoryController::class, 'store'])->name('store.Category');
     Route::post('/category/update-status', [CategoryController::class, 'updateStatus'])->name('category.updateStatus');
 
     Route::get('/Subcategory', [SubcategoryController::class, 'index'])->name('Subcategory.home');
-    Route::get('/Subcategory/delete/{id}', [SubcategoryController::class, 'delete'])->name('delete.Subcategory');
+    Route::delete('/Subcategory/delete/{id}', [SubcategoryController::class, 'delete'])->name('delete.Subcategory');
     Route::post('/Subcategory/store', [SubcategoryController::class, 'store'])->name('store.Subcategory');
 });
 Route::post('/orders/store', [OrderController::class, 'store'])->name('order.place');
@@ -84,37 +90,37 @@ Route::post('/orders/store', [OrderController::class, 'store'])->name('order.pla
 Route::middleware(['auth', 'condition.dashboard'])->group(function () {
 
     Route::get('/roles', [RoleController::class, 'index'])->name('Role.home');
-    Route::get('/Role/delete/{id}', [RoleController::class, 'delete'])->name('delete.Role');
+    Route::delete('/Role/delete/{id}', [RoleController::class, 'delete'])->name('delete.Role');
     Route::post('/Role/store', [RoleController::class, 'store'])->name('store.Role');
     Route::get('/role/permission/{id}', [RoleController::class, 'rolePermissionPage'])->name('role.permission.page');
     Route::post('/role/permission/store', [RoleController::class, 'assignPermission'])->name('role.permission.assign');
 
     Route::get('permission/', [PermissionController::class, 'index'])->name('permission.home'); // Permission list
     Route::post('permission/store', [PermissionController::class, 'store'])->name('store.permission'); // Add/Edit Permission
-    Route::get('permission/delete/{id}', [PermissionController::class, 'delete'])->name('delete.permission'); // Delete Permission
+    Route::delete('permission/delete/{id}', [PermissionController::class, 'delete'])->name('delete.permission'); // Delete Permission
 
     Route::get('/User', [UserController::class, 'index'])->name('User.home');
     Route::get('/User/edit/{id}', [UserController::class, 'edit'])->name('User.edit');
     Route::get('/User/create', [UserController::class, 'create'])->name('User.create');
-    Route::get('/User/delete/{id}', [UserController::class, 'delete'])->name('delete.User');
+    Route::delete('/User/delete/{id}', [UserController::class, 'delete'])->name('delete.User');
     Route::post('/User/stote', [UserController::class, 'store'])->name('store.User');
 
     // restaurent website banners start
     Route::get('Banners/', [RestaurantBannerController::class, 'index'])->name('Banners.home');
     Route::post('Banners/store', [RestaurantBannerController::class, 'store'])->name('store.Banners');
-    Route::get('Banners/delete/{id}', [RestaurantBannerController::class, 'delete'])->name('delete.Banners');
+    Route::delete('Banners/delete/{id}', [RestaurantBannerController::class, 'delete'])->name('delete.Banners');
     // restaurent website banners end
 
     // website plan for create restaurant pages start
     Route::get('/Plan', [PlanController::class, 'index'])->name('Plans.home'); // Plan list
     Route::post('Plan/store', [PlanController::class, 'store'])->name('Plans.store'); // Add/Edit Plan
-    Route::get('Plan/delete/{id}', [PlanController::class, 'delete'])->name('Plans.delete');
+    Route::delete('Plan/delete/{id}', [PlanController::class, 'delete'])->name('Plans.delete');
     // website plan for create restaurant pages end
 
     // Subscriptions for paid restaurant start
     Route::get('/Subscriptions', [SubscriptionController::class, 'index'])->name('Subscriptions.home'); // Subscriptions list
     Route::post('Subscriptions/store', [SubscriptionController::class, 'store'])->name('Subscriptions.store'); // Add/Edit Subscription
-    Route::get('Subscriptions/delete/{id}', [SubscriptionController::class, 'delete'])->name('Subscriptions.delete'); // Delete Subscription
+    Route::delete('Subscriptions/delete/{id}', [SubscriptionController::class, 'delete'])->name('Subscriptions.delete'); // Delete Subscription
     // Subscriptions for paid restaurant end
 
 });
@@ -144,25 +150,22 @@ Route::middleware($managers)->group(function () {
 
     Route::get('/cities', [CityController::class, 'index'])->name('index.City');
     Route::post('/cities/store', [CityController::class, 'store'])->name('store.City');
-    Route::get('/cities/delete/{id}', [CityController::class, 'delete'])->name('delete.City');
+    Route::delete('/cities/delete/{id}', [CityController::class, 'delete'])->name('delete.City');
 
     Route::get('/areas', [AreaController::class, 'index'])->name('index.Area');
     Route::post('/areas/store', [AreaController::class, 'store'])->name('store.Area');
-    Route::get('/areas/delete/{id}', [AreaController::class, 'delete'])->name('delete.Area');
+    Route::delete('/areas/delete/{id}', [AreaController::class, 'delete'])->name('delete.Area');
 
     Route::get('/delivery-areas', [RestaurantAreaController::class, 'index'])->name('index.RestaurantArea');
     Route::post('/delivery-areas/store', [RestaurantAreaController::class, 'store'])->name('store.RestaurantArea');
-    Route::get('/delivery-areas/delete/{id}', [RestaurantAreaController::class, 'delete'])->name('delete.RestaurantArea');
+    Route::delete('/delivery-areas/delete/{id}', [RestaurantAreaController::class, 'delete'])->name('delete.RestaurantArea');
 
     Route::get('/branches', [BranchController::class, 'index'])->name('index.Branch');
     Route::middleware('role:super-admin|Restaurant')->group(function () {
         Route::post('/branches/store', [BranchController::class, 'store'])->name('store.Branch');
-        Route::get('/branches/delete/{id}', [BranchController::class, 'delete'])->name('delete.Branch');
+        Route::delete('/branches/delete/{id}', [BranchController::class, 'delete'])->name('delete.Branch');
     });
     Route::post('/branches/{id}/toggle-close', [BranchController::class, 'toggleClose'])->name('branches.toggleClose');
-    Route::post('/restaurant/availability', [RestaurantDashboardController::class, 'updateAvailability'])->name('restaurant.availability');
-    Route::get('/theme-settings', [RestaurantDashboardController::class, 'themeSettings'])->name('theme.settings');
-    Route::post('/theme-settings', [RestaurantDashboardController::class, 'saveThemeSettings'])->name('theme.settings.save');
     Route::get('/printer-settings', [BranchController::class, 'getPrinterSettings']);
     Route::post('/printer-settings', [BranchController::class, 'savePrinterSettings']);
     Route::post('/product/update-status', [ProductController::class, 'updateStatus'])->name('product.updateStatus');
@@ -231,7 +234,7 @@ Route::get('/dashboard/restaurant', [RestaurantDashboardController::class, 'dash
 Route::middleware($managers)->group(function () {
     Route::get('tables', [TableController::class, 'index'])->name('table.index');
     Route::post('tables/store', [TableController::class, 'store'])->name('table.store');
-    Route::get('tables/delete/{id}', [TableController::class, 'delete'])->name('table.delete');
+    Route::delete('tables/delete/{id}', [TableController::class, 'delete'])->name('table.delete');
 
     Route::get('/revenue', [RevenueController::class, 'index'])->name('revenue.index');
     Route::get('/revenue/pdf', [RevenueController::class, 'downloadPDF'])->name('revenue.pdf');
@@ -243,12 +246,12 @@ Route::middleware($managers)->group(function () {
     Route::prefix('staff')->group(function () {
         Route::get('/', [StaffController::class, 'index'])->name('index.Staff');
         Route::post('/store', [StaffController::class, 'store'])->name('store.Staff');
-        Route::get('/delete/{id}', [StaffController::class, 'delete'])->name('delete.Staff');
+        Route::delete('/delete/{id}', [StaffController::class, 'delete'])->name('delete.Staff');
     });
 
     Route::get('/reviews', [ReviewController::class, 'index'])->name('reviews.index');
     Route::post('/reviews/toggle/{id}', [ReviewController::class, 'toggleVisibility'])->name('reviews.toggle');
-    Route::get('/reviews/delete/{id}', [ReviewController::class, 'destroy'])->name('reviews.delete');
+    Route::delete('/reviews/delete/{id}', [ReviewController::class, 'destroy'])->name('reviews.delete');
     Route::get('/top-selling-products', [ReviewController::class, 'topProducts'])->name('admin.top_products');
     Route::get('/abandoned_carts', [ReviewController::class, 'showAbandonedCarts'])->name('admin.abandoned_carts');
 });

@@ -16,7 +16,7 @@
       <div><h2 style="margin:0;font-size:23px;color:#fff">The Stove Club</h2><small style="font-size:10.5px;letter-spacing:.22em;color:#C9B96A;font-weight:700">ADMIN CONSOLE · KARACHI</small></div>
     </div>
     <h1>Run the kitchen.<br><em>We&rsquo;ll handle</em> the numbers.</h1>
-    <p>Orders, menu, branches and reports for The Stove Club — one calm dashboard for the whole evening service, 7 PM to 2 AM.</p>
+    <p>Orders, menu, branches and reports for The Stove Club — one calm dashboard for the whole evening service.</p>
     <div class="login-feats"><span>Live order board</span><span>POS counter</span><span>Revenue reports</span><span>Delivery areas</span></div>
     <div class="login-meta">Shop No-16, Block 6, near Ibn-e-Sina Hospital, Gulshan-e-Iqbal, Karachi · 0311 8135074</div>
   </div>

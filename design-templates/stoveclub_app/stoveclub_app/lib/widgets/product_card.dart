@@ -66,7 +66,7 @@ class ProductCard extends StatelessWidget {
                   ],
                   const SizedBox(height: 8),
                   Text(
-                    'Rs. ${product.price.toStringAsFixed(0)}',
+                    product.priceLabel,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       color: AppTheme.primary,
@@ -124,7 +124,7 @@ class ProductCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Rs. ${product.price.toStringAsFixed(0)}',
+                    product.priceLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

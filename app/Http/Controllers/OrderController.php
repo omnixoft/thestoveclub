@@ -5,693 +5,444 @@ namespace App\Http\Controllers;
 use App\Models\AbandonedCart;
 use App\Models\Branch;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Payment;
-use App\Models\Product;
 use App\Models\Restaurant;
 use App\Models\RestaurantArea;
-use App\Models\Review;
-use App\Models\Staff;
+use App\Models\User;
+use App\Services\OrderPricing;
+use App\Services\OrderWorkflow;
+use App\Support\StripeGateway;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Stripe\PaymentIntent;
-use Stripe\Stripe;
 
 class OrderController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
+    /** Bigger cash orders have to be confirmed by phone. */
+    private const CASH_ORDER_LIMIT = 50000;
+
+    public function __construct(private OrderWorkflow $workflow, private OrderPricing $pricing) {}
+
     public function index(Request $request)
     {
-        $user = auth()->user();
-        $selectedBranch = $request->branch_id;
+        $user = $request->user();
+        $branches = $this->branchChoices();
+        $selectedBranch = $branches->isNotEmpty() ? $request->branch_id : null;
 
-        // Base Query with Eager Loading
-        $baseQuery = Order::with(['items', 'restaurant', 'branch', 'table'])->latest();
+        $baseQuery = Order::visibleTo($user)->with(['items', 'restaurant', 'branch', 'table'])->latest()
+            ->when($selectedBranch, fn ($q) => $q->where('branch_id', $selectedBranch));
 
-        // 1. Role Check: Restaurant Owner
-        if ($user->hasRole('Restaurant')) {
-            // Owner ko uske restaurant ke tamam orders dikhao
-            $baseQuery->where('restaurant_id', $user->restaurant_id);
-
-            // Agar dropdown se branch filter select kiya gaya ho
-            if ($selectedBranch) {
-                $baseQuery->where('branch_id', $selectedBranch);
-            }
-
-            // Dropdown ke liye saari branches fetch karein
-            $branches = Branch::where('restaurant_id', $user->restaurant_id)->get();
-        }
-        // 2. Role Check: Branch Staff (Cashier/Kitchen)
-        else {
-            $baseQuery->where('branch_id', $user->branch_id);
-            $branches = collect(); // Staff ke liye dropdown khali rakhein
-        }
-
-        // --- Tab Filtering Logic ---
-        $deliveryOrders = (clone $baseQuery)->where('order_type', 'delivery')
-            ->whereNotIn('order_status', ['delivered', 'cancelled'])->get();
-
-        $takeawayOrders = (clone $baseQuery)->whereIn('order_type', ['takeaway', 'pickup'])
-            ->whereNotIn('order_status', ['delivered', 'cancelled'])->get();
-
+        $deliveryOrders = (clone $baseQuery)->where('order_type', 'delivery')->unfinished()->get();
+        $takeawayOrders = (clone $baseQuery)->whereIn('order_type', ['takeaway', 'pickup'])->unfinished()->get();
+        // Served tables stay here until the bill is paid.
         $dineInOrders = (clone $baseQuery)->where('order_type', 'dine_in')
-            ->whereNotIn('order_status', ['served', 'delivered', 'cancelled'])->get();
+            ->where(fn ($q) => $q->unfinished()->orWhere(fn ($unpaid) => $unpaid->awaitingPayment()))->get();
 
         // shortcut: history tabs show the latest 100; older orders are in the revenue report.
-        $completedOrders = (clone $baseQuery)->whereIn('order_status', ['delivered', 'served'])->limit(100)->get();
-
+        $completedOrders = (clone $baseQuery)->completed()->limit(100)->get();
         $cancelledOrders = (clone $baseQuery)->where('order_status', 'cancelled')->limit(100)->get();
 
-        // Riders list (Current context ki branch ke mutabiq)
-        $riders = Staff::where('branch_id', $selectedBranch ?? $user->branch_id)->get();
+        $riders = User::withRole('rider')
+            ->when($user->restaurant_id, fn ($q) => $q->where('restaurant_id', $user->restaurant_id))
+            ->when($user->branch_id, fn ($q) => $q->where('branch_id', $user->branch_id))
+            ->where('status', 'active')->orderBy('name')->get(['id', 'name', 'branch_id']);
 
-        return view('restourent.order.index', compact(
-            'deliveryOrders', 'takeawayOrders', 'dineInOrders',
-            'completedOrders', 'cancelledOrders', 'riders', 'branches', 'selectedBranch'
-        ));
+        return view('restourent.order.index', [
+            ...compact('deliveryOrders', 'takeawayOrders', 'dineInOrders', 'completedOrders', 'cancelledOrders', 'riders', 'branches', 'selectedBranch'),
+            'nextStatuses' => fn (Order $order) => $this->workflow->nextStatuses($user, $order),
+            'canManage' => $user->hasAnyRole(OrderWorkflow::MANAGER_ROLES, 'web'),
+        ]);
     }
 
-    // Status change karne ke liye professional method
     public function updateStatus(Request $request, $id)
     {
-        $request->validate(['status' => 'required|in:pending,accepted,preparing,ready,served,dispatched,delivered,cancelled']);
-        $order = Order::visibleTo(auth()->user())->findOrFail($id);
+        $request->validate([
+            'status' => 'required|in:pending,accepted,preparing,ready,served,dispatched,delivered,cancelled',
+            'note' => 'nullable|string|max:200',
+        ]);
+        $order = Order::visibleTo($request->user())->findOrFail($id);
+        abort_unless(
+            $this->workflow->canMove($request->user(), $order->order_status, $request->status),
+            422, "This order cannot go from {$order->order_status} to {$request->status}."
+        );
 
-        DB::beginTransaction();
-        try {
-            $order->order_status = $request->status;
+        $this->workflow->move($order, $request->status, $request->user(), $request->note);
 
-            // Delivered Logic
-            if ($request->status === 'delivered') {
-                $order->order_delivery_time = now();
-                $order->payment_status = 'paid';
-                $payment = Payment::where('order_id', $order->id)->first();
-                if ($payment) {
-                    $payment->status = 'success';
-                    $payment->save();
-                }
-            }
+        return response()->json([
+            'success' => 'Order updated to '.ucfirst($request->status),
+            'new_status' => ucfirst($request->status),
+            'payment_status' => $order->payment_status,
+        ]);
+    }
 
-            // Cancelled Logic
-            if ($request->status === 'cancelled') {
-                $order->payment_status = 'unpaid';
-                $payment = Payment::where('order_id', $order->id)->first();
-                if ($payment) {
-                    $payment->update(['status' => 'failed']);
-                }
-            }
+    public function refund(Request $request, $id)
+    {
+        $data = $request->validate(['reason' => 'required|string|max:200']);
+        abort_unless($request->user()->hasAnyRole(OrderWorkflow::MANAGER_ROLES, 'web'), 403);
 
-            $order->save();
-            DB::commit();
+        $this->workflow->refund(Order::visibleTo($request->user())->findOrFail($id), $request->user(), $data['reason']);
 
-            $statusClasses = [
-                'pending' => 'badge-light', 'accepted' => 'badge-primary', 'preparing' => 'badge-info',
-                'ready' => 'badge-secondary', 'dispatched' => 'badge-warning', 'delivered' => 'badge-success', 'cancelled' => 'badge-danger',
-            ];
+        return response()->json(['success' => 'Order refunded.']);
+    }
 
-            return response()->json([
-                'success' => 'Order updated to '.ucfirst($request->status),
-                'new_status' => ucfirst($request->status),
-                'new_class' => $statusClasses[$request->status] ?? 'badge-dark',
-                'payment_status' => $order->payment_status,
-                'html' => view('restourent.order.partials.actions', compact('order'))->render(),
-            ]);
-        } catch (\Exception $e) {
-            DB::rollback();
+    public function collectPayment(Request $request, $id)
+    {
+        $data = $request->validate(['method' => 'required|in:cash,card,online']);
+        $this->workflow->collectPayment(Order::visibleTo($request->user())->findOrFail($id), $request->user(), $data['method'], null);
 
-            report($e);
-
-            return response()->json(['error' => 'Something went wrong. Please try again.'], 500);
-        }
+        return response()->json(['success' => 'Payment saved.']);
     }
 
     public function assignRider(Request $request)
     {
-        $request->validate([
-            'order_id' => 'required',
-            'rider_name' => 'required',
-        ]);
+        $data = $request->validate(['order_id' => 'required|integer', 'rider_id' => 'required|integer']);
+        $this->workflow->assignRider(
+            Order::visibleTo($request->user())->findOrFail($data['order_id']), $data['rider_id'], $request->user()
+        );
 
-        $order = Order::visibleTo($request->user())->findOrFail($request->order_id);
-
-        $order->update([
-            'rider_name' => $request->rider_name,
-            'order_status' => 'dispatched',
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Rider assigned successfully',
-        ]);
+        return response()->json(['success' => true, 'message' => 'Rider assigned successfully']);
     }
 
+    /** Order placed by a customer on the website or in the app. */
     public function store(Request $request)
     {
-        $metaEventId = (string) Str::uuid();
-        // 1. Validation
-        $request->validate([
-            'delivery_name' => 'required',
-            'delivery_phone' => 'required',
-
-            'fulladdress' => 'required',
-            'items' => 'required|array',
+        $data = $request->validate([
+            'order_type' => 'nullable|in:delivery,pickup,dine_in,takeaway',
+            'delivery_name' => 'required|string|max:120',
+            'delivery_phone' => 'required|string|max:30',
+            'fulladdress' => ['nullable', 'string', 'max:500', Rule::requiredIf(($request->order_type ?? 'delivery') === 'delivery')],
+            'area_id' => 'nullable|integer',
+            'branch_id' => 'nullable|integer',
+            'note' => 'nullable|string|max:500',
+            'items' => 'required|array|max:50',
+            'items.*.instructions' => 'nullable|string|max:300',
             'payment_method' => 'required|in:cod,stripe',
-            'stripe_token' => 'required_if:payment_method,stripe',
-            'grand_total' => 'required|numeric',
+            'stripe_token' => 'required_if:payment_method,stripe|nullable|string',
+        ], [
+            'fulladdress.required' => 'Please enter your delivery address.',
+        ], ['delivery_name' => 'name', 'delivery_phone' => 'phone number']);
 
-        ]);
+        $phone = $this->mobileNumber($data['delivery_phone']);
+        abort_if(! $phone, 422, 'Please enter a valid mobile number, for example 0300 1234567.');
 
-        // --- BRANCH LOGIC (Pickup vs Delivery) ---
-        $branch_id = null;
-        $delivery_fee = 0;
-        $delivery_time = '';
-        $restaurant_id = null;
-        $branch = null;
-        if ($request->order_type === 'pickup' || $request->order_type === 'dine_in') {
-            $branch_id = $request->branch_id;
-            if (! $branch_id) {
-                return response()->json(['status' => 'error', 'message' => 'Please select a branch'], 422);
-            }
-            $branch = Branch::find($branch_id);
-            $delivery_fee = 0;
-            $delivery_time = 'N/A';
-        } else {
-            if (! $request->filled('area_id')) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Please select your delivery area before placing the order.',
-                ], 422);
-            }
+        $restaurant = $request->filled('restaurant_id')
+            ? Restaurant::findOrFail($request->restaurant_id)
+            : Restaurant::where('status', 'active')->firstOrFail();
+        $type = $data['order_type'] ?? 'delivery';
+        [$branch, $fee, $time] = $type === 'delivery'
+            ? $this->deliveryFor($restaurant, $data)
+            : [Branch::where('restaurant_id', $restaurant->id)->find($data['branch_id'] ?? null), 0.0, 'N/A'];
+        abort_if(! $branch, 422, 'Please select a branch.');
 
-            $branch = $request->filled('branch_id')
-                ? Branch::find($request->branch_id)
-                : null;
+        $closed = $restaurant->closedMessage() ?? $branch->closedMessage();
+        abort_if($closed !== null, 422, (string) $closed);
 
-            if (! $branch) {
-                $areaId = (string) $request->area_id;
-                $branch = Branch::whereJsonContains('area_id', $areaId)->first();
-                if (! $branch) {
-                    $branch = Branch::whereJsonContains('area_id', (int) $request->area_id)->first();
-                }
-            }
+        [$items, $subtotal] = $this->pricing->price($request->input('items'), $restaurant->id, $branch);
+        abort_if(
+            $data['payment_method'] === 'cod' && $subtotal > self::CASH_ORDER_LIMIT,
+            422, 'For orders above Rs. '.number_format(self::CASH_ORDER_LIMIT)." please call us on {$restaurant->phone}."
+        );
 
-            if (! $branch) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Sorry, no branch delivers to your selected area. Please select a branch or area again.',
-                ], 422);
-            }
-            $branch_id = $branch->id;
+        // A double click or a retry must not cook the same food twice.
+        $repeatKey = 'order:'.sha1(json_encode([$phone, $type, $branch->id, $items]));
+        abort_if(! Cache::add($repeatKey, 1, 60), 422, 'We already received this order. To order the same again, please wait a minute.');
 
-            // Delivery Fee aur Time nikalna
-            $areaDetails = RestaurantArea::where('restaurant_id', $branch->restaurant_id)
-                ->where('area_id', $request->area_id)->first();
-            if ($areaDetails) {
-                $baseFee = (int) ($areaDetails->delivery_fee ?? 0);
-                $isFar = $branch && $branch->isAddressOrAreaFar($request->area_id, $request->fulladdress);
-                $extraFee = 0;
-                if ($isFar) {
-                    $areaExtra = (int) ($areaDetails->extra_delivery_fee ?? 0);
-                    $branchExtra = (int) ($branch->extra_delivery_fee ?? 0);
-                    $extraFee = $areaExtra > 0 ? $areaExtra : $branchExtra;
-                }
-                $delivery_fee = $baseFee + $extraFee;
-                $delivery_time = $areaDetails->duration ?? '30-45 Mins';
-            }
-        }
-
-        if ($branch) {
-            if ($branch->is_closed) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => $branch->close_reason ?: "{$branch->name} is temporarily closed.",
-                ], 422);
-            }
-            if (! $branch->isWithinOperatingHours()) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => "{$branch->name} is currently closed. Ordering hours: {$branch->formattedHours()}.",
-                ], 422);
-            }
-        }
-
-        $all_items = $request->items;
-        $firstItem = reset($all_items);
-        $restaurant_id = $request->restaurant_id ?? $firstItem['restaurant_id'];
-        $restaurant = Restaurant::find($restaurant_id);
-        $branch = Branch::find($branch_id);
-
-        if (! $restaurant) {
-            return response()->json(['error' => 'Restaurant record missing'], 404);
-        }
-
-        // Never trust client-sent prices/totals: recompute from the database.
-        $pricingError = $this->recalculateOrderTotals($request, $restaurant, (float) $delivery_fee);
-        if ($pricingError !== null) {
-            return response()->json(['status' => 'error', 'message' => $pricingError], 422);
-        }
-        $all_items = $request->items;
-        // --- STRIPE PAYMENT ---
-        $transactionId = null;
-        $paymentStatus = 'pending';
-
-        if ($request->payment_method === 'stripe') {
-            Stripe::setApiKey(config('services.stripe.secret'));
-            try {
-                $intent = PaymentIntent::create([
-                    'amount' => (int) round($request->grand_total * 100), // Amount in paisa
-                    'currency' => 'pkr',
-                    'automatic_payment_methods' => ['enabled' => true, 'allow_redirects' => 'never'],
-                    'payment_method' => $request->stripe_token,
-                    'confirm' => true,
-                ]);
-
-                $transactionId = $intent->id;
-                $paymentStatus = 'success';
-            } catch (\Exception $e) {
-                return response()->json(['error' => 'Payment failed', 'message' => $e->getMessage()], 422);
-            }
-        }
-
-        $methodForDb = ($request->payment_method === 'stripe') ? 'online' : 'cod';
-        $statusForDb = ($request->payment_method === 'stripe') ? 'paid' : 'unpaid';
-
-        // --- DATABASE TRANSACTION ---
-        DB::beginTransaction();
         try {
-            $uniqueOrderId = 'ORD-'.strtoupper(bin2hex(random_bytes(6)));
-            // Order Create
-            $order = Order::create([
-
-                'meta_event_id' => $metaEventId,
-                'unique_order_id' => $uniqueOrderId,
-                'restaurant_id' => $restaurant_id,
-                'area_id' => $request->order_type === 'pickup' ? null : $request->area_id,
-                'branch_id' => $branch_id,
-                'order_type' => $request->order_type ?? 'delivery',
+            $byCard = $data['payment_method'] === 'stripe';
+            $gateway = $byCard ? StripeGateway::for($restaurant->id) : null;
+            $order = $this->save($restaurant->id, $branch, $items, $subtotal, $fee, [
+                'meta_event_id' => (string) Str::uuid(),
+                'area_id' => $type === 'delivery' ? $data['area_id'] : null,
+                'order_type' => $type,
                 'order_source' => in_array($request->order_source, ['website', 'mobile', 'chatbot', 'whatsapp', 'instagram'], true) ? $request->order_source : 'website',
-                'user_id' => optional($request->user('sanctum'))->id ?? optional(auth()->user())->id,
-                'note' => $request->note,
-                'payment_method' => $methodForDb,
-                'payment_status' => $statusForDb,
-                'subtotal' => $request->subtotal,
-                'delivery_charges' => ($request->order_type === 'pickup') ? 0 : (float) $request->delivery_fee,
-                'total_amount' => $request->grand_total,
-                'delivery_name' => $request->delivery_name,
-                'delivery_phone' => $request->delivery_phone,
-                'rider_name' => '',
-                'delivery_address' => $request->fulladdress ?? $request->delivery_address ?? '',
-                'full_address' => $request->fulladdress,
+                'user_id' => $request->user('sanctum')?->id ?? $request->user()?->id,
+                'note' => $data['note'] ?? null,
+                'payment_method' => $byCard ? 'online' : 'cod',
+                'delivery_name' => $data['delivery_name'],
+                'delivery_phone' => $phone,
+                'delivery_address' => $data['fulladdress'] ?? ucfirst(str_replace('_', ' ', $type)),
             ]);
-
-            // Order Items Save
-            $orderItemsData = [];
-
-            foreach ($all_items as $item) {
-                $orderItemsData[] = [
-                    'order_id' => $order->id,
-                    'product_id' => $item['product_id'],
-                    'item_name_snapshot' => $item['name'],
-                    'price_snapshot' => $item['price'],
-                    'quantity' => $item['qty'],
-                    'variant' => $item['variant'],
-                    'option' => $item['option'],
-                    'addons' => $item['addons'],
-                    'instructions' => $item['instructions'] ?? null,
-                    'total_price' => $item['qty'] * $item['price'],
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
+            if ($gateway) {
+                $this->takeCardPayment($gateway, $order, $data['stripe_token']);
             }
-
-            DB::table('order_items')->insert($orderItemsData);
-
-            // Payment Record Save
-            Payment::create([
-                'order_id' => $order->id,
-                'restaurant_id' => $restaurant_id,
-                'branch_id' => $order->branch_id,
-                'amount' => $order->total_amount,
-                'method' => $methodForDb,
-                'transaction_id' => $transactionId,
-                'status' => ($statusForDb === 'paid') ? 'paid' : 'pending',
-            ]);
-            if ($request->filled('rating') || $request->filled('review_comment')) {
-                Review::create([
-                    'order_id' => $order->id,
-                    'customer_name' => $request->delivery_name,
-                    'customer_phone' => $request->delivery_phone,
-                    'rating' => $request->rating ?? 5, // Default 5 agar sirf comment ho
-                    'comment' => $request->review_comment,
-                ]);
-            }
-            DB::commit();
-            try {
-                $pixelId = config('services.facebook.pixel_id', '962600659598773');
-                $accessToken = config('services.facebook.access_token');
-
-                if ($accessToken) {
-                    Http::timeout(5)->post("https://graph.facebook.com/v19.0/{$pixelId}/events", [
-                        'data' => [
-                            [
-                                'event_name' => 'Purchase',
-                                'event_time' => time(),
-                                'event_id' => 'purchase_'.$order->id,
-                                'action_source' => 'website',
-                                'user_data' => [
-                                    'client_ip_address' => $request->ip(),
-                                    'client_user_agent' => $request->header('User-Agent'),
-                                    'ph' => ! empty($request->delivery_phone) ? hash('sha256', trim($request->delivery_phone)) : null,
-                                    'fn' => ! empty($request->delivery_name) ? hash('sha256', strtolower(trim($request->delivery_name))) : null,
-                                ],
-                                'custom_data' => [
-                                    'currency' => 'PKR',
-                                    'value' => (float) $request->grand_total,
-                                ],
-                            ],
-                        ],
-                        'access_token' => $accessToken,
-                    ]);
-                }
-            } catch (\Exception $capiException) {
-                Log::error('CAPI Error: '.$capiException->getMessage());
-            }
-            AbandonedCart::where('restaurant_id', $restaurant_id)
-                ->where(function ($q) {
-                    $q->where('user_id', auth()->id())
-                        ->orWhere('session_id', session()->getId());
-                })->delete();
-
-            session()->forget('cart_'.$restaurant_id);
-
-            return response()->json([
-                'status' => 'success',
-                'order_id' => $uniqueOrderId,
-                'event_id' => $metaEventId,
-                // Agar restaurant delete ho gaya ho ya na mile, to default text dikhayega
-                'restaurant' => $restaurant->name ?? 'Our Restaurant',
-
-                // Agar branch_id galat ho ya na mile, to Branch Name "Main Branch" dikhayega
-                'branch' => $branch->name ?? 'Main Branch',
-
-                // ETA empty string na jaye, hamesha koi default value ho
-                'eta' => $delivery_time ?: 'N/A',
-
-                // Fee calculation mein agar $delivery_fee zero ho to bhi formatted 0.00 jaye
-                'fee' => number_format((float) ($delivery_fee ?? 0), 2),
-
-                'subtotal' => number_format((float) $request->subtotal, 2),
-                'total' => number_format((float) $request->grand_total, 2),
-
-                'items' => $all_items,
-                'customer' => $request->delivery_name,
-                'customerphone' => $request->delivery_phone,
-                'customeraddress' => $request->fulladdress ?? $request->delivery_address ?? 'N/A',
-                'order_type' => $request->order_type, // AJAX receipt ke logic ke liye ye zaroori hai
-                'order_date' => $order->formattedOrderDate(),
-                'redirect' => url()->previous(),
-            ]);
-        } catch (\Exception $e) {
-            DB::rollback();
-
-            report($e);
-
-            return response()->json(['error' => 'Order failed', 'message' => 'We could not place your order. Please try again.'], 500);
+        } catch (\Throwable $e) {
+            Cache::forget($repeatKey);
+            throw $e;
         }
+
+        $this->workflow->announceNewOrder($order);
+        $this->reportPurchase($request, $order);
+        $this->emptyCart($restaurant->id);
+
+        return $this->receipt($order, $restaurant, $branch, $items, $time);
     }
 
-    /**
-     * Recompute item prices, subtotal, delivery fee and grand total from
-     * database values, overwriting whatever the client sent.
-     * Returns an error message, or null on success.
-     */
-    private function recalculateOrderTotals(Request $request, Restaurant $restaurant, float $deliveryFee): ?string
+    /** Order taken by staff in the staff app. Hours and online pauses do not apply to them. */
+    public function storeForStaff(User $user, Branch $branch, array $data): Order
     {
-        $items = $request->input('items', []);
-        if (! is_array($items) || $items === []) {
-            return 'Your cart is empty.';
-        }
+        [$items, $subtotal] = $this->pricing->price($data['items'], $branch->restaurant_id, $branch);
 
-        $subtotal = 0.0;
-        $normalized = [];
+        return DB::transaction(function () use ($user, $branch, $data, $items, $subtotal) {
+            $order = $this->save($branch->restaurant_id, $branch, $items, $subtotal, 0, [
+                'order_type' => $data['order_type'],
+                'order_source' => 'offline',
+                'order_status' => 'accepted',
+                'payment_method' => 'cod',
+                'note' => $data['note'] ?? null,
+                'delivery_name' => $data['delivery_name'] ?? 'Walk-in Customer',
+                'delivery_phone' => $data['delivery_phone'] ?? null,
+                'delivery_address' => ucfirst(str_replace('_', ' ', $data['order_type'])),
+                'table_id' => $data['order_type'] === 'dine_in' ? $data['table_id'] : null,
+                'waiter_id' => $user->hasRole('waiter', 'web') ? $user->id : null,
+                'cashier_id' => $user->hasRole('branch-cashier', 'web') ? $user->id : null,
+            ]);
+            $this->workflow->recordHistory($order, null, 'accepted', $user, 'Staff order created');
+            $this->workflow->syncTable($order->table_id);
 
-        foreach ($items as $item) {
-            if (! is_array($item) || empty($item['product_id'])) {
-                return 'Invalid item in cart.';
-            }
-
-            $qty = (int) ($item['qty'] ?? $item['quantity'] ?? 0);
-            if ($qty < 1 || $qty > 50) {
-                return 'Invalid quantity in cart.';
-            }
-
-            $product = Product::with('addons')
-                ->where('id', $item['product_id'])
-                ->where('restaurant_id', $restaurant->id)
-                ->first();
-
-            if (! $product || ! (int) $product->is_available) {
-                return 'One of the items is no longer available.';
-            }
-
-            $unitPrice = (float) $product->price;
-
-            $variant = $item['variant'] ?? null;
-            if (is_string($variant) && $variant !== '' && $variant !== '[]' && $variant !== 'null') {
-                $decoded = json_decode($variant, true);
-                $variant = is_array($decoded) ? $decoded : ['name' => $variant];
-            }
-            if (is_array($variant) && ! empty($variant['name'])) {
-                $match = collect(is_array($product->variants) ? $product->variants : [])
-                    ->first(fn ($v) => is_array($v) && ($v['name'] ?? null) === $variant['name']);
-                if (! $match) {
-                    return "Selected variant is not available for {$product->name}.";
-                }
-                $unitPrice = (float) ($match['price'] ?? $product->price);
-                $item['variant'] = json_encode(['name' => $match['name'], 'price' => $unitPrice]);
-            }
-
-            $addons = $item['addons'] ?? [];
-            if (is_string($addons) && $addons !== '' && $addons !== '[]' && $addons !== 'null') {
-                $decoded = json_decode($addons, true);
-                $addons = is_array($decoded) ? $decoded : [];
-            }
-            $normalizedAddons = [];
-            if (is_array($addons)) {
-                foreach ($addons as $addon) {
-                    $addonId = is_array($addon) ? ($addon['id'] ?? null) : $addon;
-                    $dbAddon = $product->addons->firstWhere('id', (int) $addonId);
-                    if (! $dbAddon) {
-                        return "Selected addon is not available for {$product->name}.";
-                    }
-                    $unitPrice += (float) $dbAddon->price;
-                    $normalizedAddons[] = [
-                        'id' => (int) $dbAddon->id,
-                        'name' => $dbAddon->name,
-                        'price' => (float) $dbAddon->price,
-                    ];
-                }
-            }
-            $item['addons'] = json_encode($normalizedAddons);
-
-            $item['product_id'] = (int) $product->id;
-            $item['name'] = $product->name;
-            $item['price'] = round($unitPrice, 2);
-            $item['qty'] = $qty;
-            $item['option'] = $item['option'] ?? null;
-            if (is_array($item['option'])) {
-                $item['option'] = json_encode($item['option']);
-            }
-            $item['instructions'] = $item['instructions'] ?? null;
-
-            $subtotal += $unitPrice * $qty;
-            $normalized[] = $item;
-        }
-
-        $fee = $request->order_type === 'pickup' ? 0.0 : $deliveryFee;
-
-        $request->merge([
-            'items' => $normalized,
-            'subtotal' => round($subtotal, 2),
-            'delivery_fee' => round($fee, 2),
-            'grand_total' => round($subtotal + $fee, 2),
-        ]);
-
-        return null;
+            return $order;
+        });
     }
 
+    /** Sale at the web counter: paid on the spot, except deliveries, which go to the kitchen. */
     public function storePOSOrder(Request $request)
     {
-        $user = Auth::user();
-
-        $validator = Validator::make($request->all(), [
-            'cart' => 'required|array|min:1',
-            'cart.*.product_id' => ['required', Rule::exists('products', 'id')->where('restaurant_id', $user->restaurant_id)],
-            'cart.*.price' => 'required|numeric|min:0',
-            'cart.*.qty' => 'required|integer|min:1',
+        $data = $request->validate([
+            'cart' => 'required|array|min:1|max:50',
+            'order_type' => 'nullable|in:delivery,takeaway,dine_in,pickup',
+            'order_source' => 'nullable|in:offline,website,whatsapp,instagram',
+            'payment_method' => 'nullable|in:Cash,cod,online,card',
+            'customer_name' => 'required_if:order_type,delivery|nullable|string|max:120',
+            'customer_phone' => 'required_if:order_type,delivery|nullable|string|max:30',
+            'customer_address' => 'required_if:order_type,delivery|nullable|string|max:500',
+            'area_id' => 'required_if:order_type,delivery|nullable|integer',
+        ], ['required_if' => 'Delivery needs the customer\'s :attribute.'], [
+            'customer_name' => 'name', 'customer_phone' => 'phone', 'customer_address' => 'address', 'area_id' => 'area',
         ]);
 
-        if ($validator->fails()) {
-            return response()->json(['success' => false, 'error' => 'Cart is empty or invalid data.']);
-        }
+        $branch = $this->workingBranch($request);
+        $delivery = ($data['order_type'] ?? null) === 'delivery';
+        $fee = $delivery ? $this->deliveryFee($branch, (int) $data['area_id'], $data['customer_address'])[0] : 0.0;
+        $method = $data['payment_method'] ?? 'Cash';
+        $paid = ! $delivery || $method !== 'cod';
+        [$items, $subtotal] = $this->pricing->price($request->input('cart'), $branch->restaurant_id, $branch);
 
-        // --- PEHLE DATA CHECK KAREIN (Transaction se pehle) ---
-        $branch = Branch::find($user->branch_id);
-        $restaurant = Restaurant::find($user->restaurant_id);
+        $order = DB::transaction(function () use ($request, $data, $branch, $delivery, $fee, $method, $paid, $items, $subtotal) {
+            $order = $this->save($branch->restaurant_id, $branch, $items, $subtotal, $fee, [
+                'order_type' => $data['order_type'] ?? 'takeaway',
+                'order_source' => $data['order_source'] ?? 'offline',
+                'order_status' => $delivery ? 'accepted' : 'delivered',
+                'payment_method' => $method,
+                'payment_status' => $paid ? 'paid' : 'unpaid',
+                'cashier_id' => $request->user()->id,
+                'area_id' => $delivery ? $data['area_id'] : null,
+                'delivery_name' => $data['customer_name'] ?? null,
+                'delivery_phone' => $data['customer_phone'] ?? null,
+                'delivery_address' => $data['customer_address'] ?? null,
+            ]);
+            $this->workflow->recordHistory($order, null, $order->order_status, $request->user(), 'Counter sale');
+            $this->workflow->syncStock($order, $request->user());
 
-        if (! $branch) {
-            return response()->json([
-                'success' => false,
-                'error' => "Branch ID ({$user->branch_id}) system mein nahi mili. Database mein user ki branch sahi karein.",
-            ], 404);
-        }
+            return $order;
+        });
 
-        DB::beginTransaction();
+        return response()->json(['success' => true, 'order_data' => $this->printable($order)]);
+    }
 
-        try {
-            // Order Create/Update Logic
-            if ($request->has('edit_id') && ! empty($request->edit_id)) {
-                $order = Order::visibleTo($user)->find($request->edit_id);
-                if (! $order) {
-                    DB::rollBack();
+    public function getPrintData(Request $request, $id)
+    {
+        $order = Order::visibleTo($request->user())->findOrFail($id);
 
-                    return response()->json(['success' => false, 'error' => 'Order not found.'], 404);
-                }
-                $order->items()->delete();
-            } else {
-                $order = new Order;
-            }
+        return response()->json(['success' => true, 'order_data' => $this->printable($order)]);
+    }
 
-            $order->restaurant_id = $user->restaurant_id;
-            $order->branch_id = $user->branch_id;
-            // Front-end se dynamic values uthayein (as discussed earlier)
-            $order->order_type = $request->order_type ?? 'takeaway';
-            $order->order_source = $request->order_source ?? 'offline';
-            $order->payment_method = $request->payment_method ?? 'Cash';
-            $order->delivery_name = $request->customer_name;
-            $order->delivery_phone = $request->customer_phone;
-            $order->delivery_address = $request->customer_address;
-            $order->payment_status = 'paid';
-            $order->order_status = 'delivered';
-            // Add the bill up here; never trust the total sent by the browser.
-            $order->subtotal = collect($request->cart)->sum(fn ($item) => $item['price'] * $item['qty']);
-            $order->total_amount = $order->subtotal;
-            $order->save();
+    /** @return array{0: Branch, 1: float, 2: string} branch, fee and delivery time */
+    private function deliveryFor(Restaurant $restaurant, array $data): array
+    {
+        abort_if(empty($data['area_id']), 422, 'Please select your delivery area before placing the order.');
+        $areaId = (int) $data['area_id'];
+        $branches = Branch::where('restaurant_id', $restaurant->id)->get();
+        $branch = $branches->firstWhere('id', $data['branch_id'] ?? null)
+            ?? $branches->first(fn (Branch $b) => $b->servesAreaNormally($areaId));
+        abort_if(! $branch, 422, 'Sorry, no branch delivers to your selected area. Please select a branch or area again.');
 
-            // Items Loop
-            foreach ($request->cart as $item) {
-                $orderItem = new OrderItem;
-                $orderItem->order_id = $order->id;
-                $orderItem->product_id = $item['product_id'];
-                $orderItem->item_name_snapshot = $item['name'] ?? 'Item';
-                $orderItem->price_snapshot = $item['price'];
-                $orderItem->quantity = $item['qty'];
-                $orderItem->total_price = $item['price'] * $item['qty'];
-                $orderItem->save();
-            }
+        return [$branch, ...$this->deliveryFee($branch, $areaId, $data['fulladdress'])];
+    }
 
-            // Payment entry
-            $payment = new Payment;
-            $payment->order_id = $order->id;
-            $payment->restaurant_id = $user->restaurant_id;
-            $payment->branch_id = $user->branch_id;
-            $payment->amount = $order->total_amount;
-            $payment->method = strtolower($order->payment_method);
-            $payment->status = 'success';
-            $payment->save();
+    /** @return array{0: float, 1: string} fee and delivery time */
+    private function deliveryFee(Branch $branch, int $areaId, ?string $address): array
+    {
+        $area = RestaurantArea::where('restaurant_id', $branch->restaurant_id)->where('area_id', $areaId)->first();
+        abort_if(! $area, 422, 'We do not deliver to this area yet. Please choose another area or pickup.');
+        $extra = $branch->isAddressOrAreaFar($areaId, $address)
+            ? ((int) $area->extra_delivery_fee ?: (int) $branch->extra_delivery_fee)
+            : 0;
 
-            DB::commit();
+        return [(float) $area->delivery_fee + $extra, $area->duration ?: '30-45 Mins'];
+    }
 
-            return response()->json([
-                'success' => true,
-                'order_data' => [
-                    'restaurant_name' => $restaurant->name ?? 'Restaurant',
-                    'branch_name' => $branch->name,
-                    'delivery_name' => $order->delivery_name,
-                    'delivery_phone' => $order->delivery_phone,
-                    'delivery_address' => $order->delivery_address,
-                    'order_type' => $order->order_type,
-                    'address' => $branch->location,
-                    'phone' => $branch->phone,
-                    'order_id' => $order->id,
-                    'order_date' => $order->formattedOrderDate(),
-                    'total_amount' => $order->total_amount,
-                    'items' => $request->cart,
-                ],
+    private function save(string $restaurantId, Branch $branch, array $items, float $subtotal, float $fee, array $details): Order
+    {
+        return DB::transaction(function () use ($restaurantId, $branch, $items, $subtotal, $fee, $details) {
+            $order = Order::create([
+                'unique_order_id' => 'ORD-'.strtoupper(bin2hex(random_bytes(6))),
+                'restaurant_id' => $restaurantId,
+                'branch_id' => $branch->id,
+                'order_status' => 'pending',
+                'payment_status' => 'unpaid',
+                'subtotal' => $subtotal,
+                'delivery_charges' => $fee,
+                'total_amount' => $subtotal + $fee,
+                'full_address' => $details['delivery_address'] ?? null,
+                ...$details,
+            ]);
+            $order->items()->createMany(array_map(fn ($item) => [
+                'product_id' => $item['product_id'],
+                'item_name_snapshot' => $item['name'],
+                'price_snapshot' => $item['price'],
+                'quantity' => $item['qty'],
+                'variant' => $item['variant'],
+                'option' => $item['option'],
+                'addons' => $item['addons'],
+                'instructions' => $item['instructions'],
+                'total_price' => $item['qty'] * $item['price'],
+            ], $items));
+            Payment::create([
+                'order_id' => $order->id,
+                'restaurant_id' => $restaurantId,
+                'branch_id' => $branch->id,
+                'amount' => $order->total_amount,
+                'method' => strtolower($order->payment_method),
+                'status' => $order->payment_status === 'paid' ? 'success' : 'pending',
             ]);
 
-        } catch (\Exception $e) {
-            DB::rollback();
+            return $order;
+        });
+    }
 
-            report($e);
+    /** The order is saved first, so a charged customer always has an order. */
+    private function takeCardPayment(StripeGateway $gateway, Order $order, string $token): void
+    {
+        $payment = Payment::where('order_id', $order->id)->firstOrFail();
+        try {
+            $transactionId = $gateway->charge((float) $order->total_amount, $token, $order->unique_order_id);
+        } catch (\Throwable $e) {
+            $order->update(['order_status' => 'cancelled']);
+            $payment->update(['status' => 'failed']);
+            throw $e;
+        }
 
-            return response()->json(['success' => false, 'error' => 'Something went wrong. Please try again.'], 500);
+        try {
+            DB::transaction(function () use ($order, $payment, $transactionId) {
+                $payment->update(['status' => 'success', 'transaction_id' => $transactionId]);
+                $order->update(['payment_status' => 'paid']);
+            });
+        } catch (\Throwable $e) {
+            $gateway->refund($transactionId);
+            throw $e;
         }
     }
 
-    public function getPrintData($id)
+    /** 03XXXXXXXXX for any way of writing a Pakistani mobile number, or null. */
+    private function mobileNumber(string $phone): ?string
     {
-        try {
-            $order = Order::visibleTo(auth()->user())->with(['items', 'branch.restaurant', 'area.city'])->find($id);
+        $digits = preg_replace('/\D+/', '', $phone);
 
-            if (! $order) {
-                return response()->json(['success' => false, 'error' => 'Order not found'], 404);
-            }
-
-            $branch = $order->branch;
-            $restaurant = $branch ? $branch->restaurant : null;
-
-            // --- DYNAMIC DELIVERY FEE LOGIC ---
-            $deliveryFee = 0;
-            if ($order->order_type == 'delivery') {
-                $areaSetting = RestaurantArea::where('restaurant_id', $order->restaurant_id)
-                    ->where('area_id', $order->area_id)->first();
-                $deliveryFee = ($order->delivery_charges !== null && (float) $order->delivery_charges > 0)
-                    ? (float) $order->delivery_charges
-                    : (float) ($areaSetting?->delivery_fee ?? 0);
-            }
-
-            return response()->json([
-                'success' => true,
-                'order_data' => [
-                    'restaurant_name' => $restaurant->name ?? 'The Stove Club',
-                    'branch_name' => $branch?->name ?? 'Main Branch',
-                    'address' => $branch?->location ?? '',
-                    'phone' => $branch?->phone ?? '',
-                    'order_id' => $order->unique_order_id ?? $order->id,
-                    'subtotal' => number_format((float) ($order->subtotal ?? 0), 2, '.', ''),
-                    'delivery_fee' => number_format($deliveryFee, 2, '.', ''),
-                    'total_amount' => number_format((float) ($order->total_amount ?? 0), 2, '.', ''),
-                    'area_name' => $order->area?->name ?? 'N/A',
-                    'city_name' => $order->area?->city?->name ?? '',
-                    'delivery_name' => $order->delivery_name,
-                    'delivery_phone' => $order->delivery_phone,
-                    'delivery_address' => $order->full_address ?? $order->delivery_address,
-                    'order_note' => $order->note,
-                    'payment_method' => strtoupper($order->payment_method ?? 'COD'),
-                    'items' => $order->items,
-                    'order_type' => $order->order_type ?? 'delivery',
-                    'order_date' => $order->formattedOrderDate(),
-                ],
-            ]);
-
-        } catch (\Exception $e) {
-            report($e);
-
-            return response()->json(['success' => false, 'error' => 'Something went wrong. Please try again.'], 500);
-        }
+        return preg_match('/^(?:0092|92|0)?(3\d{9})$/', $digits, $match) ? '0'.$match[1] : null;
     }
 
-    public function getOrderDetails($id)
+    private function emptyCart(string $restaurantId): void
     {
-        return $this->getPrintData($id);
+        AbandonedCart::where('restaurant_id', $restaurantId)
+            ->where(fn ($q) => $q->where('session_id', session()->getId())
+                ->when(auth()->id(), fn ($q, $id) => $q->orWhere('user_id', $id)))
+            ->delete();
+        session()->forget('cart_'.$restaurantId);
+    }
+
+    private function receipt(Order $order, Restaurant $restaurant, Branch $branch, array $items, string $time): JsonResponse
+    {
+        return response()->json([
+            'status' => 'success',
+            'order_id' => $order->unique_order_id,
+            'event_id' => $order->meta_event_id,
+            'restaurant' => $restaurant->name,
+            'branch' => $branch->name,
+            'eta' => $time,
+            'fee' => number_format((float) $order->delivery_charges, 2),
+            'subtotal' => number_format((float) $order->subtotal, 2),
+            'total' => number_format((float) $order->total_amount, 2),
+            'items' => $items,
+            'customer' => $order->delivery_name,
+            'customerphone' => $order->delivery_phone,
+            'customeraddress' => $order->delivery_address,
+            'order_type' => $order->order_type,
+            'order_date' => $order->formattedOrderDate(),
+            'redirect' => url()->previous(),
+        ]);
+    }
+
+    private function printable(Order $order): array
+    {
+        $order->loadMissing(['items', 'branch.restaurant', 'area.city', 'table']);
+
+        return [
+            'id' => $order->id,
+            'restaurant_name' => $order->branch?->restaurant?->name ?? 'The Stove Club',
+            'branch_name' => $order->branch?->name ?? 'Main Branch',
+            'address' => $order->branch?->location ?? '',
+            'phone' => $order->branch?->phone ?? '',
+            'order_id' => $order->unique_order_id ?? $order->id,
+            'subtotal' => number_format((float) $order->subtotal, 2, '.', ''),
+            'delivery_fee' => number_format((float) $order->delivery_charges, 2, '.', ''),
+            'total_amount' => number_format((float) $order->total_amount, 2, '.', ''),
+            'area_name' => $order->area?->name ?? 'N/A',
+            'city_name' => $order->area?->city?->name ?? '',
+            'table_name' => $order->table?->table_name,
+            'delivery_name' => $order->delivery_name,
+            'delivery_phone' => $order->delivery_phone,
+            'delivery_address' => $order->full_address ?? $order->delivery_address,
+            'order_note' => $order->note,
+            'payment_method' => strtoupper($order->payment_method),
+            'payment_status' => $order->payment_status,
+            'order_status' => $order->order_status,
+            'items' => $order->items,
+            'order_type' => $order->order_type,
+            'order_date' => $order->formattedOrderDate(),
+        ];
+    }
+
+    private function reportPurchase(Request $request, Order $order): void
+    {
+        $accessToken = config('services.facebook.access_token');
+        if (! $accessToken) {
+            return;
+        }
+
+        try {
+            $pixelId = config('services.facebook.pixel_id', '962600659598773');
+            Http::timeout(5)->post("https://graph.facebook.com/v19.0/{$pixelId}/events", [
+                'data' => [[
+                    'event_name' => 'Purchase',
+                    'event_time' => time(),
+                    'event_id' => 'purchase_'.$order->id,
+                    'action_source' => 'website',
+                    'user_data' => [
+                        'client_ip_address' => $request->ip(),
+                        'client_user_agent' => $request->header('User-Agent'),
+                        'ph' => hash('sha256', trim($order->delivery_phone)),
+                        'fn' => hash('sha256', strtolower(trim($order->delivery_name))),
+                    ],
+                    'custom_data' => ['currency' => 'PKR', 'value' => (float) $order->total_amount],
+                ]],
+                'access_token' => $accessToken,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('CAPI Error: '.$e->getMessage());
+        }
     }
 }

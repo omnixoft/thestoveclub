@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\RestaurantArea;
 use Illuminate\Http\Request;
 
 class PosController extends Controller
@@ -13,11 +14,13 @@ class PosController extends Controller
      */
     public function index()
     {
-        $categories = Category::where('restaurant_id', auth()->user()->restaurant_id)
-            ->available()
-            ->get();
+        $restaurantId = auth()->user()->restaurant_id;
 
-        return view('restourent.order.pos', compact('categories'));
+        return view('restourent.order.pos', [
+            'categories' => Category::when($restaurantId, fn ($q) => $q->where('restaurant_id', $restaurantId))->available()->orderBy('sort_order')->get(),
+            'branches' => $this->branchChoices(),
+            'areas' => RestaurantArea::with('area')->when($restaurantId, fn ($q) => $q->where('restaurant_id', $restaurantId))->get()->sortBy('area.name'),
+        ]);
     }
 
     /**
@@ -26,8 +29,10 @@ class PosController extends Controller
     public function getProducts(Request $request)
     {
         $query = Product::with('addons:id,product_id,name,price')
-            ->where('restaurant_id', auth()->user()->restaurant_id)
-            ->availableForSale();
+            ->when(auth()->user()->restaurant_id, fn ($q, $id) => $q->where('restaurant_id', $id))
+            ->availableForSale()
+            ->when(auth()->user()->branch_id ?? $request->branch_id, fn ($q, $id) => $q
+                ->whereDoesntHave('soldOutBranches', fn ($b) => $b->where('branches.id', $id)));
 
         // Filtering Logic
         if ($request->filled('category_id')) {
@@ -40,7 +45,7 @@ class PosController extends Controller
             $query->where('name', 'like', '%'.$request->search.'%');
         }
 
-        $products = $query->get();
+        $products = $query->inMenuOrder()->get();
 
         return response()->json($products);
     }

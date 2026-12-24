@@ -22,7 +22,7 @@ class ReviewController extends Controller
     {
         $this->ownReviews()->findOrFail($id)->delete();
 
-        return back()->with('success', 'Review deleted successfully!');
+        return response()->json(['success' => 'Review deleted.']);
     }
 
     public function index()
@@ -39,7 +39,7 @@ class ReviewController extends Controller
     {
         // Top 5 Products based on total quantity sold
         $topProducts = OrderItem::whereHas('order', function ($query) {
-            $query->where('order_status', 'delivered')->visibleTo(auth()->user());
+            $query->completed()->visibleTo(auth()->user());
         })
             ->select(
                 'item_name_snapshot',

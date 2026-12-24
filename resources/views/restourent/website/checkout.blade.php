@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.8/css/intlTelInput.css">
 <style>
   .iti{width:100%}
-  .co-qty-row{display:inline-flex;align-items:center;border:1px solid var(--hairline);margin-top:6px;background:#fff}
-  .co-qty-row button{width:28px;height:26px;font-weight:700;min-height:26px}
+  .co-qty-row{display:inline-flex;align-items:center;border:1px solid var(--hairline);margin-top:6px;background:#fff;color:#1b1b17}
+  .co-qty-row button{width:36px;height:34px;font-weight:700;min-height:34px;color:inherit}
   .co-qty-row span{padding:0 8px;font-size:13px;font-weight:700}
   #print-section{display:none}
   @media print{
@@ -24,7 +24,7 @@
   <div class="wrap">
     <p class="eyebrow">Place Your Order</p>
     <h1>Checkout</h1>
-    <p>Fresh off the stove in Gulshan-e-Iqbal — review your items and complete your order.</p>
+    <p>Check your dishes, then tell us where they should go.</p>
   </div>
 </section>
 
@@ -35,7 +35,6 @@
       <input type="hidden" name="order_type" id="input_order_type" value="delivery">
       <input type="hidden" name="payment_method" id="payment_method" value="cod">
       <input type="hidden" name="stripe_token" id="stripe_token" value="">
-      <input type="hidden" name="rating" id="rating_input" value="">
       <input type="hidden" name="area_id" id="input_area_id" value="{{ $areaId ?? '' }}">
       <input type="hidden" name="branch_id" id="input_branch_id" value="">
       <input type="hidden" name="subtotal" id="input_subtotal" value="{{ $subtotal }}">
@@ -123,22 +122,6 @@
             </div>
           </div>
 
-          {{-- Optional Review --}}
-          <div class="co-card">
-            <div class="co-card-title">Leave a Review <small>Optional</small></div>
-            <div class="star-row">
-              <div class="stars">
-                @for($i = 1; $i <= 5; $i++)
-                  <button type="button" class="star-btn" data-index="{{ $i }}" aria-label="{{ $i }} star">☆</button>
-                @endfor
-              </div>
-              <span class="rating-label" id="rating-text">Tap to rate</span>
-            </div>
-            <div class="co-field" style="margin-bottom:0">
-              <textarea name="review_comment" rows="2" placeholder="How was your experience today?"></textarea>
-            </div>
-          </div>
-
           {{-- Payment Method --}}
           <div class="co-card">
             <div class="co-card-title">Payment Method</div>
@@ -187,9 +170,9 @@
                     <small style="display:block">+ {{ collect($item['addons'])->pluck('name')->implode(', ') }}</small>
                   @endif
                   <div class="co-qty-row">
-                    <button type="button" onclick="changeCheckoutQty('{{ $cartKey }}', 'minus')">&minus;</button>
+                    <button type="button" data-key="{{ $cartKey }}" onclick="changeCheckoutQty(this.dataset.key, 'minus')" aria-label="One less">&minus;</button>
                     <span>{{ $item['quantity'] }}</span>
-                    <button type="button" onclick="changeCheckoutQty('{{ $cartKey }}', 'plus')">+</button>
+                    <button type="button" data-key="{{ $cartKey }}" onclick="changeCheckoutQty(this.dataset.key, 'plus')" aria-label="One more">+</button>
                   </div>
                 </div>
                 <div class="co-iprice">Rs. {{ number_format($item['price'] * $item['quantity']) }}</div>
@@ -228,18 +211,6 @@
     cardElement.mount('#card-element');
   }
 
-  /* Star Rating */
-  const ratingLabels = { 1: 'Poor', 2: 'Fair', 3: 'Good', 4: 'Very Good', 5: 'Excellent' };
-  $('.star-btn').on('click', function(){
-    const val = parseInt($(this).data('index'), 10);
-    $('#rating_input').val(val);
-    $('#rating-text').text(ratingLabels[val] + ' (' + val + '/5)');
-    $('.star-btn').each(function(){
-      const idx = parseInt($(this).data('index'), 10);
-      $(this).toggleClass('active', idx <= val).text(idx <= val ? '★' : '☆');
-    });
-  });
-
   /* Payment Toggle */
   $('[data-pay]').on('click', function(){
     $('[data-pay]').removeClass('active');
@@ -261,7 +232,8 @@
     const fee = parseFloat(localStorage.getItem('selectedDeliveryFee')) || 0;
 
     if (type === 'delivery') {
-      $('#coAddressField').show();
+      $('#coAddressField, #coAreaSelectWrap').show();
+      $('#fullAddress').prop('required', true);
       if (areaId) $('#input_area_id').val(areaId);
       $('#input_branch_id').val('');
       $('#input_delivery_fee').val(fee);
@@ -271,11 +243,13 @@
       $('#input_grand_total').val(grand.toFixed(2));
       if (areaName) $('#coSelectedLocationText').text(areaName);
     } else {
-      $('#coAddressField').hide();
+      $('#coAddressField, #coAreaSelectWrap').hide();
+      $('#coExtraFeeRow').hide();
+      $('#fullAddress').prop('required', false);
       $('#input_area_id').val('');
       if (branchId) $('#input_branch_id').val(branchId);
       $('#input_delivery_fee').val(0);
-      $('#displayDeliveryFee').text('Rs. 0 (' + (type === 'pickup' ? 'Pickup' : 'Dine-In') + ')');
+      $('#displayDeliveryFee').text('Rs. 0');
       $('#displayGrandTotal').text('Rs. ' + subtotal.toLocaleString('en-US'));
       $('#input_grand_total').val(subtotal.toFixed(2));
       if (areaName) $('#coSelectedLocationText').text(areaName);
@@ -284,6 +258,8 @@
 
   $('[data-co-type]').on('click', function(){
     applyOrderType($(this).data('co-type'));
+    $('#input_branch_id').val($('#coBranchSelect').val());
+    recalculateCheckoutFee();
   });
 
   function checkSelectedBranchStatus(){
@@ -336,6 +312,12 @@
     if (addrText) params.set('address', addrText);
     const feeUrl = "{{ route('get.delivery.fee', ':id') }}".replace(':id', areaId) + (params.toString() ? ('?' + params.toString()) : '');
     $.get(feeUrl, function(res){
+      if (res.status !== 'success') {
+        $('#input_area_id').val('');
+        notice.textContent = res.message;
+        notice.style.display = 'block';
+        return;
+      }
       if (res.status === 'success') {
         localStorage.setItem('selectedDeliveryFee', res.delivery_fee);
         $('#input_delivery_fee').val(res.delivery_fee);
@@ -462,18 +444,19 @@
             }, res.event_id);
           }
 
+          const esc = t => $('<div>').text(t ?? '').html();
           let rows = '';
           (res.items || []).forEach(function(it){
-            rows += `<tr><td><b>${it.name}</b></td><td style="text-align:center">${it.qty}x</td><td style="text-align:right">${it.price}</td></tr>`;
+            rows += `<tr><td><b>${esc(it.name)}</b></td><td style="text-align:center">${it.qty}x</td><td style="text-align:right">${it.price}</td></tr>`;
           });
           const receiptHtml = `
             <div style="font-family:'Courier New',monospace;font-size:12px">
               <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:8px;margin-bottom:8px">
-                <strong>${res.restaurant}</strong><br>${res.branch} Branch<br>Order #${res.order_id}
+                <strong>${res.restaurant}</strong><br>${esc(res.branch)}<br>Order #${res.order_id}
               </div>
-              <div><b>Customer:</b> ${res.customer}</div>
-              <div><b>Contact:</b> ${res.customerphone}</div>
-              <div><b>Address:</b> ${res.customeraddress}</div>
+              <div><b>Customer:</b> ${esc(res.customer)}</div>
+              <div><b>Contact:</b> ${esc(res.customerphone)}</div>
+              ${res.order_type === 'delivery' ? `<div><b>Address:</b> ${esc(res.customeraddress)}</div>` : `<div><b>Type:</b> ${esc(res.order_type.replace('_', ' '))}</div>`}
               <table style="width:100%;margin-top:8px;border-collapse:collapse">
                 <thead><tr><th align="left">ITEM</th><th>QTY</th><th align="right">PRICE</th></tr></thead>
                 <tbody>${rows}</tbody>

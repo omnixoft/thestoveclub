@@ -27,7 +27,7 @@ class StaffApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Carbon::setTestNow(Carbon::parse('2026-12-21 12:00:00', 'Asia/Karachi'));
+        Carbon::setTestNow(Carbon::parse('2026-12-21 12:00:00', 'Asia/Karachi')->utc());
 
         foreach (['super-admin', 'Restaurant', 'branch', 'branch-cashier', 'branch-kitchen', 'waiter', 'rider', 'user'] as $role) {
             Role::create(['name' => $role]);
@@ -198,6 +198,53 @@ class StaffApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.products.0.name', 'Chicken Karahi')
             ->assertJsonPath('data.products.0.addons', []);
+    }
+
+    public function test_sold_out_product_stays_on_the_staff_menu(): void
+    {
+        DB::table('products')->where('id', $this->productId)->update(['is_available' => 0]);
+
+        $this->withToken($this->token('branch'))->getJson('/api/v1/staff/menu')
+            ->assertOk()
+            ->assertJsonPath('data.products.0.id', $this->productId)
+            ->assertJsonPath('data.products.0.is_available', false);
+    }
+
+    public function test_orders_can_be_filtered_by_date_and_newest_finished_come_first(): void
+    {
+        $old = $this->makeOrder('delivered', ['created_at' => now()->subDays(2)]);
+        $new = $this->makeOrder('delivered');
+        $active = $this->makeOrder('pending', ['created_at' => now()->subDay()]);
+        $token = $this->token('branch');
+        $all = '/api/v1/staff/orders?status=pending,delivered';
+
+        $ids = fn (string $url) => array_column($this->withToken($token)->getJson($url)->assertOk()->json('data.orders'), 'id');
+        $this->assertSame([$active, $new, $old], $ids($all));
+        $this->assertSame([$old], $ids($all.'&date='.now()->subDays(2)->toDateString()));
+        $this->withToken($token)->getJson($all.'&date=nonsense')->assertStatus(422);
+    }
+
+    public function test_dashboard_counts_unfinished_orders_from_before_midnight(): void
+    {
+        $this->makeOrder('pending', ['created_at' => now()->subDay()]);
+        $this->makeOrder('delivered', ['created_at' => now()->subDay()]);
+
+        $this->withToken($this->token('branch'))->getJson('/api/v1/staff/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.pending', 1)
+            ->assertJsonPath('data.delivered_today', 0)
+            ->assertJsonPath('data.orders_today', 0);
+    }
+
+    public function test_order_time_is_karachi_time_for_every_source(): void
+    {
+        $this->makeOrder('pending', ['order_source' => 'mobile', 'created_at' => '2026-12-21 06:30:00']);
+        $this->makeOrder('pending', ['order_source' => 'website', 'created_at' => '2026-12-21 06:45:00']);
+
+        $orders = $this->withToken($this->token('branch'))->getJson('/api/v1/staff/orders')->json('data.orders');
+        $times = array_column($orders, 'created_at', 'order_source');
+        $this->assertSame('21 Dec 2026, 11:30 AM', $times['mobile']);
+        $this->assertSame('21 Dec 2026, 11:45 AM', $times['website']);
     }
 
     public function test_customers_cannot_use_staff_api(): void

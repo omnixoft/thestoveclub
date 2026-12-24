@@ -371,3 +371,84 @@ td b{font-weight:700}
   .bill-btns{grid-template-columns:1fr}
   .addon-row{grid-template-columns:1fr 110px 40px}
 }
+
+/* summary cards, grids and counter tiles used by the admin pages */
+.pad{padding:22px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi{display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--gold)}
+.k-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.k-lbl{font-size:13.5px;font-weight:700;color:var(--ink2)}
+.k-val{font-family:'Playfair Display',serif;font-size:29px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.k-sub{font-size:13px;color:var(--ink3)}
+.k-sub a{color:var(--gold-d);font-weight:700}
+.pos-item{background:#fff;border:1px solid var(--line2);border-radius:14px;padding:10px;text-align:left;display:flex;flex-direction:column;cursor:pointer;color:var(--ink);transition:border-color .15s}
+.pos-item:hover,.pos-item:focus-visible{border-color:var(--gold);outline:none}
+.pos-item img{width:100%;height:96px;object-fit:cover;border-radius:10px;margin-bottom:8px;background:var(--cream2)}
+.p-name{font-weight:700;font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}
+.p-price{color:var(--gold-d);font-weight:900;margin-top:auto;padding-top:4px}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pair{display:flex;gap:8px;margin-bottom:8px}
+.pair .inp:first-of-type{flex:1;min-width:0}
+.pair .price{width:120px;flex:none}
+.b-refunded,.b-served{background:var(--cream2);color:var(--ink2)}
+.modal-b{overflow-wrap:anywhere}
+
+@media(max-width:900px){.pos-search .searchbox{display:block}}
+@media(max-width:1200px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){
+  .g2{grid-template-columns:minmax(0,1fr)}
+  .page-head .sp{margin-left:0}
+}
+@media(max-width:700px){
+  /* Tables become one card per row, with each column's name beside its value. */
+  .tbl-wrap:has(.tbl.cards){border:0;overflow:visible}
+  .tbl.cards{min-width:0}
+  .tbl.cards,.tbl.cards tbody{display:block}
+  .tbl.cards thead{display:none}
+  .tbl.cards tr{display:block;border:1px solid var(--line2);border-radius:14px;padding:6px 14px;margin-bottom:12px;background:#fff}
+  .tbl.cards td{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:9px 0;border:0;border-bottom:1px dashed var(--line2);text-align:right;overflow-wrap:anywhere;min-width:0}
+  .tbl.cards td:last-child{border-bottom:0}
+  .tbl.cards td::before{content:attr(data-label);font-size:12.5px;font-weight:700;color:var(--ink3);text-align:left;flex:none;max-width:42%}
+  .tbl.cards td[data-label="#"]{display:none}
+  .tbl.cards td[colspan]{justify-content:center}
+  .tbl.cards td .inp{min-width:0!important;max-width:210px}
+  .field .inp,.pair .inp{font-size:16px} /* stops iPhone zooming into the form */
+}
+@media(max-width:560px){
+  .g4{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  .pad,.card{padding:16px}
+  .k-val{font-size:22px}
+  .topbar{gap:8px;padding:10px 12px}
+  .topbar>div:not(.avatar-wrap){min-width:0;flex:1}
+  .topbar h1{font-size:19px;overflow:hidden;text-overflow:ellipsis}
+  .topbar>.act-btn{display:none}
+  .page-head .sp,.page-head .sp form,.page-head .sp .btn{width:100%}
+  .modal-scrim{padding:0;align-items:flex-end}
+  .modal{border-radius:20px 20px 0 0;max-height:94vh;display:flex;flex-direction:column}
+  .modal form{display:flex;flex-direction:column;min-height:0}
+  .modal-b{overflow-y:auto;padding:18px}
+  .modal-f .btn{flex:1}
+  .act-btn{width:42px;height:42px}
+  .pair .price{width:96px}
+}
+@media(max-width:360px){.g4{grid-template-columns:minmax(0,1fr)}}
+
+@media(max-width:560px){.pos-top{padding:10px 14px;gap:10px}.pos-left{padding:14px}.chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 14px;padding:0 14px 4px}.chip{flex:none}}
+
+/* counter: the bill always keeps room for its lines; the panel scrolls on short screens */
+.pos-right{overflow-y:auto}
+.pos-right .bill-items{flex:1 0 auto;overflow:visible;min-height:96px}
+.bill-pair{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.nowrap{white-space:nowrap}
+/* sign-in helper pages */
+.login-card label{display:block;font-weight:700;margin:16px 0 6px}
+.login-card input:not([type=checkbox]){width:100%;border:1.5px solid var(--line);border-radius:11px;padding:11px 13px;min-height:46px;font-size:16px}
+.login-card form>div:last-child{margin-top:18px}
+
+.bill-bar{display:none}
+@media(max-width:1024px){
+  .bill-bar:not([hidden]){position:sticky;bottom:10px;z-index:60;display:flex;justify-content:space-between;width:calc(100% - 24px);margin:0 12px;border:0;border-radius:14px;background:var(--green);color:#fff;padding:14px 18px;font-size:15px;box-shadow:var(--shadow-lg);cursor:pointer}
+  #toasts{bottom:78px}
+}

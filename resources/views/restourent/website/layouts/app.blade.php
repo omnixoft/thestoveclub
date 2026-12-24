@@ -152,7 +152,7 @@
 <aside class="drawer left" id="menuDrawer" aria-label="Site menu">
   <div class="drawer-head"><h3>{{ $restaurant->name ?? 'The Stove Club' }}</h3><button class="icon-btn" id="menuClose" aria-label="Close menu"><svg><use href="#i-x"/></svg></button></div>
   <div class="drawer-body">
-    <p>A late-night kitchen in Gulshan-e-Iqbal serving karahis, BBQ, mandi and handis fresh from the stove, every evening until 2 AM.</p>
+    <p>A late-night kitchen in Gulshan-e-Iqbal serving karahis, BBQ, mandi and handis fresh from the stove.</p>
     <nav class="drawer-nav">
       <a href="{{ route('restaurant.home') }}" @class(['active' => ($pageKey ?? '') === 'home'])>Home</a>
       <a href="{{ route('restaurant.menu') }}" @class(['active' => ($pageKey ?? '') === 'menu'])>Menu</a>
@@ -163,7 +163,7 @@
     <p><button type="button" id="drawerLocationBtn" style="text-decoration:underline;color:var(--gold-dark);font-weight:700;padding:0;min-height:auto">Change Location / Order Type</button></p>
     <h4>Find Us</h4><p>{{ $restaurant->address ?? 'Shop No-16, Block 6, Near Ibn-e-Sina Hospital, Gulshan-e-Iqbal, Karachi' }}</p>
     <h4>Call / WhatsApp</h4><p><a href="tel:{{ $restaurant->phone ?? '+923118135074' }}">{{ $restaurant->phone ?? '0311 8135074' }}</a><br><a href="https://wa.me/923118135074" target="_blank" rel="noopener">Chat on WhatsApp</a></p>
-    <h4>Working Hours</h4><p>Every day · 7:00 PM – 2:00 AM</p>
+    <h4>Working Hours</h4><p>Every day · {{ $siteHours }}</p>
   </div>
 </aside>
 
@@ -199,7 +199,7 @@
     <div class="foot-grid">
       <div>
         <span class="foot-logo"><svg><use href="#i-flame"/></svg>{{ $restaurant->name ?? 'The Stove Club' }}</span>
-        <p style="margin-top:18px">Karachi&rsquo;s late-night kitchen in Gulshan-e-Iqbal — karahis, BBQ, mandi and handis, cooked to order every evening until 2 AM.</p>
+        <p style="margin-top:18px">Karachi&rsquo;s late-night kitchen in Gulshan-e-Iqbal — karahis, BBQ, mandi and handis, cooked to order.</p>
         <div class="foot-socials">
           @if($igUrl !== '')<a href="{{ $igUrl }}" target="_blank" rel="noopener" aria-label="Instagram"><svg><use href="#i-ig"/></svg></a>@endif
           @if($fbUrl !== '')<a href="{{ $fbUrl }}" target="_blank" rel="noopener" aria-label="Facebook"><svg><use href="#i-fb"/></svg></a>@endif
@@ -224,7 +224,7 @@
       </div>
       <div>
         <h4>Hours</h4>
-        <p>Open every day<br><strong>7:00 PM – 2:00 AM</strong></p>
+        <p>Open every day<br><strong>{{ $siteHours }}</strong></p>
         <p style="margin-top:12px;font-size:13px;opacity:.7">&copy; {{ date('Y') }} {{ $restaurant->name ?? 'The Stove Club' }}. All Rights Reserved.</p>
       </div>
     </div>
