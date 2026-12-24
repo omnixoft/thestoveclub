@@ -301,7 +301,10 @@ class _OrdersTabState extends State<OrdersTab> with AutoRefresh {
       if (o.status == 'dispatched' && (auth.hasCap('mark_delivered') || auth.isManager))
         next('Mark delivered', () => _setStatus(o, 'delivered', 'Order delivered')),
     ];
-    final canCollect = o.paymentStatus == 'unpaid' && o.status != 'cancelled' && auth.hasCap('collect_payment');
+    // Not on a brand new order: that one has to be accepted or declined first.
+    final canCollect = o.paymentStatus == 'unpaid' &&
+        !const {'pending', 'cancelled'}.contains(o.status) &&
+        auth.hasCap('collect_payment');
 
     return StaffOrderCard(
       order: o,

@@ -290,6 +290,11 @@ class QaReportFixesTest extends TestCase
         $this->assertSame(9.0, $left());
         $this->app('branch-kitchen', 'POST', 'inventory/movements', ['inventory_item_id' => $item, 'type' => 'wastage', 'quantity' => 1000])->assertStatus(422);
         $this->assertSame(9.0, $left());
+
+        $line = $this->app('branch', 'GET', 'inventory/recipes')->json('data.0.id');
+        $this->app('branch-kitchen', 'DELETE', "inventory/recipes/$line")->assertForbidden();
+        $this->app('branch', 'DELETE', "inventory/recipes/$line")->assertOk();
+        $this->app('branch', 'GET', 'inventory/recipes')->assertJsonPath('data', []);
     }
 
     public function test_f15_areas_without_a_fee_are_refused_and_receipts_show_the_real_fee(): void

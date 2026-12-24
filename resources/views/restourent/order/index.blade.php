@@ -98,7 +98,7 @@
               <button type="button" class="act-btn" title="Order Details" aria-label="Order Details" onclick="viewOrderDetails({{ $ord->id }})">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
-              @if($ord->payment_status === 'unpaid' && $ord->order_status !== 'cancelled')
+              @if($ord->payment_status === 'unpaid' && ! in_array($ord->order_status, ['pending', 'cancelled'], true))
                 <button type="button" class="btn btn-line btn-sm" onclick="collectOrderPayment({{ $ord->id }})">Collect</button>
               @endif
             </td>

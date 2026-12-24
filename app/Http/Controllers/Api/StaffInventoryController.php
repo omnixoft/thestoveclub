@@ -256,6 +256,22 @@ class StaffInventoryController extends Controller
         return $this->ok($recipe->load(['product:id,name', 'inventoryItem:id,name,unit']), 201);
     }
 
+    public function deleteRecipe(Request $request, int $id): JsonResponse
+    {
+        $user = $this->staffUser($request, self::MANAGER_ROLES);
+        if ($user instanceof JsonResponse) {
+            return $user;
+        }
+
+        $recipe = ProductRecipe::whereIn('inventory_item_id', $this->itemsFor($user)->select('id'))->find($id);
+        if (! $recipe) {
+            return $this->fail('Recipe line not found', 404);
+        }
+        $recipe->delete();
+
+        return $this->ok(['id' => $id]);
+    }
+
     public function lowStock(Request $request): JsonResponse
     {
         $user = $this->staffUser($request, [...self::MANAGER_ROLES, 'branch-kitchen']);

@@ -90,6 +90,7 @@ Route::middleware([MobileApiCors::class])->prefix('v1')->group(function () {
             Route::post('/inventory/movements', [StaffInventoryController::class, 'storeMovement']);
             Route::get('/inventory/recipes', [StaffInventoryController::class, 'recipes']);
             Route::post('/inventory/recipes', [StaffInventoryController::class, 'storeRecipe']);
+            Route::delete('/inventory/recipes/{id}', [StaffInventoryController::class, 'deleteRecipe']);
             Route::get('/inventory/low-stock', [StaffInventoryController::class, 'lowStock']);
             Route::get('/inventory/budget', [StaffInventoryController::class, 'budget']);
 

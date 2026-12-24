@@ -272,6 +272,25 @@ class StaffApiService {
     await _dio.post('/staff/inventory/movements', data: payload);
   }
 
+  /// What each dish uses up: {id, product_id, product_name, variant_name, ingredient_name, unit, quantity}.
+  Future<List<Map<String, dynamic>>> getRecipes() async {
+    final res = await _dio.get('/staff/inventory/recipes');
+    return List<Map<String, dynamic>>.from(res.data['data'] as List);
+  }
+
+  Future<void> saveRecipe({required int productId, String? size, required int itemId, required double quantity}) async {
+    await _dio.post('/staff/inventory/recipes', data: {
+      'product_id': productId,
+      'variant_name': size,
+      'inventory_item_id': itemId,
+      'quantity': quantity,
+    });
+  }
+
+  Future<void> deleteRecipe(int id) async {
+    await _dio.delete('/staff/inventory/recipes/$id');
+  }
+
   Future<Map<String, dynamic>> getInventoryBudget({String? month}) async {
     final res = await _dio.get('/staff/inventory/budget', queryParameters: {
       if (month != null) 'month': month,

@@ -306,7 +306,7 @@ class _DashboardTabState extends State<DashboardTab> with AutoRefresh {
 
   Widget _quickActions(StaffAuthProvider auth) {
     final actions = [
-      (Icons.fingerprint_rounded, 'Check in', () => _push(const AttendanceScreen())),
+      (Icons.fingerprint_rounded, 'Attendance', () => _push(const AttendanceScreen())),
       if (auth.hasCap('create_order')) (Icons.add_rounded, 'New order', () => _push(const NewOrderScreen())),
       if (auth.hasCap('manage_tables')) (Icons.table_restaurant_outlined, 'Tables', () => _push(const WaiterPanel())),
       if (auth.hasCap('view_inventory')) (Icons.inventory_2_outlined, 'Stock', () => _push(const InventoryScreen())),

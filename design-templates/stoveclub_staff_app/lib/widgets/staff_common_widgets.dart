@@ -491,8 +491,15 @@ class StaffOrderCard extends StatelessWidget {
   };
 
   String get _payment {
-    if (order.paymentStatus == 'paid') return 'Paid';
-    return order.orderType == 'delivery' && order.paymentMethod == 'cod' ? 'Cash on delivery' : 'Not paid yet';
+    final method = switch (order.paymentMethod) {
+      'card' => 'card',
+      'online' => 'online',
+      _ => 'cash',
+    };
+    if (order.paymentStatus == 'paid') return 'Paid by $method';
+    if (order.paymentStatus == 'refunded') return 'Money returned';
+    if (order.status == 'cancelled') return 'Not paid';
+    return order.orderType == 'delivery' ? 'Not paid yet, cash on delivery' : 'Not paid yet';
   }
 
   @override
